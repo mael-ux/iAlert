@@ -17,8 +17,10 @@ import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams } from "expo-router";
 import { useAuth, useUser } from "@clerk/clerk-expo";
 import { useTheme } from "./ThemeContext";
+import { useLanguage } from "./LanguageContext";
 import { useRouter } from "expo-router";
 import { API_URL } from "../constants/api";
+import { translateDisasterCategory } from "../lib/disasterTaxonomy";
 
 const CATEGORIES = [
   { id: "wildfires", name: "Wildfire", icon: "flame", color: "#ff4500" },
@@ -33,6 +35,7 @@ const CATEGORIES = [
 
 export default function ReportDisasterScreen() {
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
   const { userId } = useAuth();
   const { user } = useUser();
 
@@ -242,11 +245,13 @@ export default function ReportDisasterScreen() {
 
       <View style={styles.header}>
         <Ionicons name="megaphone" size={32} color={theme.primary} />
-        <Text style={[styles.headerTitle, { color: theme.text }]}>{targetIncidentId ? "Add to this incident" : "Report a Disaster"}</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>
+          {targetIncidentId ? (language === 'es' ? 'Agregar a este incidente' : 'Add to this incident') : t('report.screenTitle')}
+        </Text>
         <Text style={[styles.headerSubtitle, { color: theme.textLight }]}>
           {targetIncidentId && params.title
-            ? `Tu observación se agregará a: ${params.title}`
-            : "Share verified field observations with your community and emergency services."}
+            ? `${language === 'es' ? 'Tu observación se agregará a:' : 'Your observation will be added to:'} ${params.title}`
+            : (language === 'es' ? 'Comparte observaciones de campo con tu comunidad y servicios de emergencia.' : 'Share verified field observations with your community and emergency services.')}
         </Text>
       </View>
 
@@ -258,7 +263,7 @@ export default function ReportDisasterScreen() {
       )}
 
       {/* Category selector */}
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>1. Hazard Category</Text>
+      <Text style={[styles.sectionTitle, { color: theme.text }]}>1. {t('report.selectType')}</Text>
       <View style={styles.categoryGrid}>
         {CATEGORIES.map((cat) => {
           const isSelected = selectedCategory === cat.id;
@@ -286,7 +291,7 @@ export default function ReportDisasterScreen() {
                   { color: isSelected ? cat.color : theme.text, fontWeight: isSelected ? "700" : "500" },
                 ]}
               >
-                {cat.name}
+                {translateDisasterCategory(cat.name, language)}
               </Text>
             </TouchableOpacity>
           );
@@ -301,7 +306,7 @@ export default function ReportDisasterScreen() {
           <Text style={[styles.cardTitle, { color: theme.text }]}>
             {coords
               ? `${coords.latitude.toFixed(4)}°, ${coords.longitude.toFixed(4)}°`
-              : "Location not pinned yet"}
+              : (language === 'es' ? 'Ubicación sin fijar' : 'Location not pinned yet')}
           </Text>
           <TouchableOpacity
             style={[styles.detectBtn, { backgroundColor: theme.primary }]}
@@ -311,7 +316,7 @@ export default function ReportDisasterScreen() {
             {locationLoading ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (
-              <Text style={styles.detectBtnText}>Detect GPS</Text>
+              <Text style={styles.detectBtnText}>{language === 'es' ? 'Detectar GPS' : 'Detect GPS'}</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -347,7 +352,7 @@ export default function ReportDisasterScreen() {
       </View>
 
       {/* Description */}
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>3. Observations & Details</Text>
+      <Text style={[styles.sectionTitle, { color: theme.text }]}>3. {language === 'es' ? 'Observaciones y Detalles' : 'Observations & Details'}</Text>
       <TextInput
         style={[
           styles.textArea,
@@ -357,7 +362,7 @@ export default function ReportDisasterScreen() {
             color: theme.text,
           },
         ]}
-        placeholder="Describe what you see: intensity, landmarks, damages, evacuation needs..."
+        placeholder={t('report.descriptionPlaceholder')}
         placeholderTextColor={theme.textLight}
         multiline
         numberOfLines={4}
@@ -366,15 +371,15 @@ export default function ReportDisasterScreen() {
       />
 
       {/* Photo attachments */}
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>4. Field Photos</Text>
+      <Text style={[styles.sectionTitle, { color: theme.text }]}>4. {t('report.addPhoto')}</Text>
       <View style={styles.photoActions}>
         <TouchableOpacity style={[styles.photoBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={handleTakePhoto}>
           <Ionicons name="camera" size={20} color={theme.primary} />
-          <Text style={[styles.photoBtnText, { color: theme.text }]}>Camera</Text>
+          <Text style={[styles.photoBtnText, { color: theme.text }]}>{t('report.camera')}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.photoBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={handlePickImage}>
           <Ionicons name="images" size={20} color={theme.primary} />
-          <Text style={[styles.photoBtnText, { color: theme.text }]}>Gallery</Text>
+          <Text style={[styles.photoBtnText, { color: theme.text }]}>{t('report.gallery')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -408,7 +413,7 @@ export default function ReportDisasterScreen() {
         ) : (
           <>
             <Ionicons name="send" size={20} color="#fff" />
-            <Text style={styles.submitBtnText}>Submit Emergency Report</Text>
+            <Text style={styles.submitBtnText}>{t('report.submitReport')}</Text>
           </>
         )}
       </TouchableOpacity>

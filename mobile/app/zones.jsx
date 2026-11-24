@@ -17,11 +17,13 @@ import { Ionicons } from '@expo/vector-icons';
 import SafeAreaWrapper from './components/safeAreaWrapper';
 import { API_URL } from '../constants/api';
 import { useTheme } from './ThemeContext'; // Import context
+import { useLanguage } from './LanguageContext'; // Import Language context
 import CustomHeader from './components/customHeader'; // Import header
 
 export default function ZonesScreen() {
   const { user } = useUser();
   const { theme } = useTheme(); // Use Theme hook
+  const { t, language } = useLanguage();
   const router = useRouter();
 
   const [isLoading, setIsLoading] = useState(false);
@@ -203,7 +205,9 @@ export default function ZonesScreen() {
     return (
       <SafeAreaWrapper style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={styles.centerContent}>
-          <Text style={[styles.errorText, { color: theme.text }]}>Please sign in to manage zones</Text>
+          <Text style={[styles.errorText, { color: theme.text }]}>
+            {language === 'es' ? 'Por favor inicia sesión para gestionar zonas' : 'Please sign in to manage zones'}
+          </Text>
         </View>
       </SafeAreaWrapper>
     );
@@ -214,7 +218,7 @@ export default function ZonesScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       
       {/* --- Header --- */}
-      <CustomHeader title="Interest Zones" backTo="/(tabs)/user" />
+      <CustomHeader title={t('user.manageZones')} backTo="/(tabs)/user" />
 
       {/* --- Search Bar --- */}
       {savedZones.length < MAX_ZONES ? (
@@ -228,7 +232,7 @@ export default function ZonesScreen() {
                 borderColor: theme.border 
               }
             ]}
-            placeholder="Search for a city..."
+            placeholder={language === 'es' ? 'Buscar una ciudad...' : 'Search for a city...'}
             placeholderTextColor={theme.textLight}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -262,7 +266,9 @@ export default function ZonesScreen() {
       {/* --- Search Results --- */}
       {searchResults.length > 0 && (
         <View style={styles.resultsContainer}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Search Results:</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+            {language === 'es' ? 'Resultados de búsqueda:' : 'Search Results:'}
+          </Text>
           <FlatList
             data={searchResults}
             renderItem={renderSearchResult}
@@ -275,7 +281,7 @@ export default function ZonesScreen() {
       {/* --- Saved Zones List --- */}
       <View style={styles.zonesContainer}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>
-          My Zones ({savedZones.length}/{MAX_ZONES})
+          {t('feed.tabsMyZones')} ({savedZones.length}/{MAX_ZONES})
         </Text>
         
         {isLoading ? (
@@ -285,8 +291,12 @@ export default function ZonesScreen() {
         ) : savedZones.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Ionicons name="location-outline" size={64} color={theme.textLight} />
-            <Text style={[styles.emptyText, { color: theme.text }]}>No zones saved yet</Text>
-            <Text style={[styles.emptySubtext, { color: theme.textLight }]}>Search for cities above to add them</Text>
+            <Text style={[styles.emptyText, { color: theme.text }]}>
+              {language === 'es' ? 'Aún no tienes zonas guardadas' : 'No zones saved yet'}
+            </Text>
+            <Text style={[styles.emptySubtext, { color: theme.textLight }]}>
+              {language === 'es' ? 'Busca ciudades arriba para agregarlas' : 'Search for cities above to add them'}
+            </Text>
           </View>
         ) : (
           <FlatList

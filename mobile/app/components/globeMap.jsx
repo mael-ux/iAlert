@@ -5,6 +5,8 @@ import { useNavigation, useRouter } from 'expo-router';
 import { COLORS } from "../../constants/colors";
 import { Ionicons } from "@expo/vector-icons";
 import { AI_API_URL, API_URL } from "../../constants/api";
+import { useLanguage } from "../LanguageContext";
+import { translateDisasterCategory, translateEarthquakeTitle } from "../../lib/disasterTaxonomy";
 
 // Source display names & colors for legend badges
 const SOURCE_INFO = {
@@ -42,6 +44,7 @@ const DISASTER_INFO = {
 export default function GlobeMap({ style }) {
   const navigation = useNavigation();
   const router = useRouter();
+  const { t, language } = useLanguage();
 
   // Map a globe event (AI-service id) to its incident in our database
   const resolveIncidentId = async (evt) => {
@@ -470,7 +473,7 @@ export default function GlobeMap({ style }) {
     return (
       <View style={[styles.container, styles.centerLoader]}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Loading satellite data...</Text>
+        <Text style={styles.loadingText}>{t('home.loadingSatellite')}</Text>
       </View>
     );
   }
@@ -499,7 +502,7 @@ export default function GlobeMap({ style }) {
       {legendVisible && (
         <View style={styles.legendContainer}>
           <View style={styles.legendHeader}>
-            <Text style={styles.legendTitle}>Active Disasters</Text>
+            <Text style={styles.legendTitle}>{t('home.activeDisasters')}</Text>
             <TouchableOpacity onPress={() => setLegendVisible(false)}>
               <Ionicons name="close-circle" size={24} color={COLORS.white} />
             </TouchableOpacity>
@@ -528,14 +531,14 @@ export default function GlobeMap({ style }) {
                 <View style={[styles.legendDot, { backgroundColor: disaster.color }]} />
                 <Text style={styles.legendEmoji}>{disaster.emoji}</Text>
                 <View>
-                  <Text style={styles.legendName}>{disaster.name}</Text>
-                  <Text style={styles.legendCount}>{disaster.count} active</Text>
+                  <Text style={styles.legendName}>{translateDisasterCategory(disaster.name, language)}</Text>
+                  <Text style={styles.legendCount}>{t('home.activeCount', { count: disaster.count })}</Text>
                 </View>
               </View>
             ))}
           </ScrollView>
           
-          <Text style={styles.legendTip}>💡 Pinch to zoom • Drag to rotate</Text>
+          <Text style={styles.legendTip}>{t('home.legendTip')}</Text>
         </View>
       )}
 
@@ -546,7 +549,7 @@ export default function GlobeMap({ style }) {
           onPress={() => setLegendVisible(true)}
         >
           <Ionicons name="information-circle" size={24} color={COLORS.white} />
-          <Text style={styles.legendToggleText}>Show Legend</Text>
+          <Text style={styles.legendToggleText}>{t('home.showLegend')}</Text>
         </TouchableOpacity>
       )}
 
@@ -565,11 +568,15 @@ export default function GlobeMap({ style }) {
                 </TouchableOpacity>
               </View>
 
-              <Text style={modalStyles.title}>{selectedEvent?.title || 'Event'}</Text>
+              <Text style={modalStyles.title}>
+                {selectedEvent?.title ? translateEarthquakeTitle(selectedEvent.title, language) : 'Event'}
+              </Text>
               
               <View style={modalStyles.metaRow}>
                 <View style={modalStyles.badge}>
-                  <Text style={modalStyles.badgeText}>{selectedEvent?.categoryName || selectedEvent?.category}</Text>
+                  <Text style={modalStyles.badgeText}>
+                    {translateDisasterCategory(selectedEvent?.categoryName || selectedEvent?.category, language)}
+                  </Text>
                 </View>
                 {selectedEvent?.source && (
                   <View style={[modalStyles.badge, { backgroundColor: (SOURCE_INFO[selectedEvent.source]?.color || SOURCE_INFO.default.color) + '15' }]}>
@@ -607,7 +614,7 @@ export default function GlobeMap({ style }) {
                 style={{ backgroundColor: '#2e9e5b', padding: 12, borderRadius: 10, alignItems: 'center', marginVertical: 8 }}
                 onPress={openInFeed}
               >
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Ver más en el feed (reportes, votos, qué hacer)</Text>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>{t('home.viewMoreInFeed')}</Text>
               </TouchableOpacity>
 
               <View style={modalStyles.infoSection}>

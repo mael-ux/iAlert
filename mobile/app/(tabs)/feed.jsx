@@ -14,9 +14,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth, useUser } from "@clerk/clerk-expo";
 import { useTheme } from "../ThemeContext";
+import { useLanguage } from "../LanguageContext";
 import { API_URL } from "../../constants/api";
 import * as Location from "expo-location";
 import { CATEGORY_META, TIER_META, timeAgo } from "../../lib/incidentMeta";
+import { translateDisasterCategory, translateEarthquakeTitle } from "../../lib/disasterTaxonomy";
 
 const TABS = [
   { key: "near", label: "Cerca de mí", icon: "locate" },
@@ -25,11 +27,13 @@ const TABS = [
 ];
 
 function IncidentCard({ incident, theme, onPress }) {
+  const { t, language } = useLanguage();
+  const categoryLabel = translateDisasterCategory(incident.category, language);
   const meta = CATEGORY_META[incident.category] || { icon: "alert-circle", color: theme.primary, label: incident.category };
   const tier = TIER_META[incident.trustTier] || TIER_META.unverified;
   const community = incident.origin === "community";
-  const heading = community ? `${meta.label} reportado` : incident.title;
-  const snippet = incident.latestReport?.description || (community ? "" : meta.label);
+  const heading = community ? `${categoryLabel} ${language === 'es' ? 'reportado' : 'reported'}` : translateEarthquakeTitle(incident.title, language);
+  const snippet = incident.latestReport?.description || (community ? "" : categoryLabel);
   return (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
@@ -59,22 +63,22 @@ function IncidentCard({ incident, theme, onPress }) {
         <View style={{ flexDirection: "row", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
           {incident.sources?.length > 0 && (
             <View style={[styles.tag, { backgroundColor: "#2e9e5b22" }]}>
-              <Text style={[styles.tagText, { color: "#2e9e5b" }]}>Fuente oficial</Text>
+              <Text style={[styles.tagText, { color: "#2e9e5b" }]}>{t('incident.sourceOfficial')}</Text>
             </View>
           )}
           {incident.reportCount > 0 && (
             <View style={[styles.tag, { backgroundColor: "#4285f422" }]}>
-              <Text style={[styles.tagText, { color: "#4285f4" }]}>Reporte ciudadano</Text>
+              <Text style={[styles.tagText, { color: "#4285f4" }]}>{t('feed.citizenReport')}</Text>
             </View>
           )}
           {incident.origin === "community" && !incident.promoted && (
             <View style={[styles.tag, { backgroundColor: "#e0a10022" }]}>
-              <Text style={[styles.tagText, { color: "#e0a100" }]}>En revisión · {Math.max(incident.trustScore || 0, 0)}/10</Text>
+              <Text style={[styles.tagText, { color: "#e0a100" }]}>{language === 'es' ? 'En revisión' : 'Under review'} · {Math.max(incident.trustScore || 0, 0)}/10</Text>
             </View>
           )}
           {incident.promoted && incident.origin === "community" && (
             <View style={[styles.tag, { backgroundColor: "#2e9e5b22" }]}>
-              <Text style={[styles.tagText, { color: "#2e9e5b" }]}>En el globo</Text>
+              <Text style={[styles.tagText, { color: "#2e9e5b" }]}>{t('feed.promotedBadge')}</Text>
             </View>
           )}
         </View>
@@ -111,6 +115,7 @@ function IncidentCard({ incident, theme, onPress }) {
 
 export default function FeedScreen() {
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
   const router = useRouter();
   const { userId } = useAuth();
   const { user } = useUser();
@@ -239,11 +244,11 @@ export default function FeedScreen() {
           <Ionicons name="search" size={18} color={theme.textLight} />
           <TextInput
             value={place ? place.name : query}
-            onChangeText={(t) => {
+            onChangeText={(text) => {
               if (place) setPlace(null);
-              setQuery(t);
+              setQuery(text);
             }}
-            placeholder="Buscar incidentes en una ciudad o lugar…"
+            placeholder={t('feed.searchPlaceholder')}
             placeholderTextColor={theme.textLight}
             autoCorrect={false}
             style={{ flex: 1, color: theme.text, paddingVertical: 11 }}
@@ -276,14 +281,18 @@ export default function FeedScreen() {
 
       {!place && (
         <View style={styles.tabRow}>
-          {TABS.map((t) => (
+          {[
+            { key: "near", label: t('feed.tabsNearby'), icon: "locate" },
+            { key: "zones", label: t('feed.tabsMyZones'), icon: "bookmark" },
+            { key: "all", label: t('feed.tabsAll'), icon: "globe-outline" },
+          ].map((item) => (
             <TouchableOpacity
-              key={t.key}
-              onPress={() => setTab(t.key)}
-              style={[styles.tabBtn, { backgroundColor: tab === t.key ? theme.primary : theme.card, borderColor: theme.border }]}
+              key={item.key}
+              onPress={() => setTab(item.key)}
+              style={[styles.tabBtn, { backgroundColor: tab === item.key ? theme.primary : theme.card, borderColor: theme.border }]}
             >
-              <Ionicons name={t.icon} size={14} color={tab === t.key ? "#fff" : theme.text} />
-              <Text style={{ color: tab === t.key ? "#fff" : theme.text, fontWeight: "600" }}>{t.label}</Text>
+              <Ionicons name={item.icon} size={14} color={tab === item.key ? "#fff" : theme.text} />
+              <Text style={{ color: tab === item.key ? "#fff" : theme.text, fontWeight: "600" }}>{item.label}</Text>
             </TouchableOpacity>
           ))}
         </View>

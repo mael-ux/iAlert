@@ -2,11 +2,13 @@ import { Tabs, Redirect } from "expo-router";
 import { useAuth } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../ThemeContext"; // Import Theme Context
+import { useLanguage } from "../LanguageContext"; // Import Language Context
 import { View, ActivityIndicator } from "react-native";
 
 export default function TabsLayout() {
   const { isSignedIn, isLoaded } = useAuth();
   const { theme } = useTheme(); // Use Theme Hook
+  const { t } = useLanguage(); // Use Language Hook
  
   if (!isLoaded) {
     return (
@@ -47,7 +49,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="weather"
         options={{
-          title: "Weather",
+          title: t('tabs.weather'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="cloud-outline" size={size} color={color} />
           ),
@@ -56,29 +58,29 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Globe",
+          title: t('tabs.home'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="globe-outline" size={size} color={color} />
           ),
         }}
       />
       <Tabs.Screen
-  name="feed"
-  options={{
-    title: "Feed",
-    tabBarIcon: ({ color, size }) => (
-      <Ionicons name="newspaper-outline" size={size} color={color} />
-    ),
-  }}
-/>
+        name="feed"
+        options={{
+          title: t('tabs.feed'),
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="newspaper-outline" size={size} color={color} />
+          ),
+        }}
+      />
       <Tabs.Screen
-  name="chatbot"
-  options={{ href: null }}  
-/>
+        name="chatbot"
+        options={{ href: null }}  
+      />
       <Tabs.Screen
         name="user"
         options={{
-          title: "User",
+          title: t('tabs.profile'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-outline" size={size} color={color} />
           ),

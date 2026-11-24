@@ -15,6 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import SafeAreaWrapper from '../components/safeAreaWrapper';
 import { API_URL } from '../../constants/api';
 import { useTheme } from '../ThemeContext';
+import { useLanguage } from '../LanguageContext';
+import { translateWeatherDescription } from '../../lib/disasterTaxonomy';
 
 const { width } = Dimensions.get('window');
 
@@ -30,6 +32,7 @@ const WEATHER_BACKGROUNDS = {
 export default function WeatherScreen() {
   const { user } = useUser();
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [locations, setLocations] = useState([]);
@@ -419,7 +422,7 @@ export default function WeatherScreen() {
                   },
                 ]}
               >
-                {description}
+                {translateWeatherDescription(description, language)}
               </Text>
 
               <Text
@@ -430,7 +433,7 @@ export default function WeatherScreen() {
                   },
                 ]}
               >
-                Sensación térmica: {feelsLike}°
+                {t('weather.feelsLike')}: {feelsLike}°
               </Text>
 
             </View>
@@ -470,7 +473,7 @@ export default function WeatherScreen() {
                 { color: theme.textLight },
               ]}
             >
-              Humedad
+              {t('weather.humidity')}
             </Text>
           </View>
 
@@ -503,7 +506,7 @@ export default function WeatherScreen() {
                 { color: theme.textLight },
               ]}
             >
-              Viento {getWindDirection(windDeg)}
+              {t('weather.wind')} {getWindDirection(windDeg)}
             </Text>
           </View>
 
@@ -536,7 +539,7 @@ export default function WeatherScreen() {
                 { color: theme.textLight },
               ]}
             >
-              Visibilidad
+              {t('weather.visibility')}
             </Text>
           </View>
 
@@ -569,7 +572,7 @@ export default function WeatherScreen() {
                 { color: theme.textLight },
               ]}
             >
-              Nubosidad
+              {t('weather.cloudiness')}
             </Text>
           </View>
 
@@ -590,7 +593,7 @@ export default function WeatherScreen() {
               { color: theme.text },
             ]}
           >
-            Información Detallada
+            {t('weather.detailedInfo')}
           </Text>
 
           <View
@@ -614,7 +617,7 @@ export default function WeatherScreen() {
                   { color: theme.textLight },
                 ]}
               >
-                Presión
+                {t('weather.pressure')}
               </Text>
             </View>
 
@@ -649,7 +652,7 @@ export default function WeatherScreen() {
                   { color: theme.textLight },
                 ]}
               >
-                Amanecer
+                {t('weather.sunrise')}
               </Text>
             </View>
 
@@ -684,7 +687,7 @@ export default function WeatherScreen() {
                   { color: theme.textLight },
                 ]}
               >
-                Atardecer
+                {t('weather.sunset')}
               </Text>
             </View>
 
@@ -724,7 +727,7 @@ export default function WeatherScreen() {
                       },
                     ]}
                   >
-                    Rango
+                    {t('weather.range')}
                   </Text>
                 </View>
 
@@ -787,7 +790,7 @@ export default function WeatherScreen() {
               },
             ]}
           >
-            Cargando clima...
+            {t('weather.loadingWeather')}
           </Text>
         </View>
       </SafeAreaWrapper>
@@ -820,7 +823,7 @@ export default function WeatherScreen() {
               },
             ]}
           >
-            No hay ubicaciones
+            {t('weather.noLocations')}
           </Text>
 
           <Text
@@ -831,7 +834,7 @@ export default function WeatherScreen() {
               },
             ]}
           >
-            Agrega zonas de interés para ver el clima
+            {t('weather.addZonesSubtext')}
           </Text>
 
         </View>
