@@ -3,6 +3,7 @@ import { ClerkProvider, SignedIn, SignedOut } from "@clerk/clerk-expo";
 import { Slot, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { ThemeProvider } from "./ThemeContext";
+import { LanguageProvider } from "./LanguageContext";
 import { useAlertPolling } from "./hooks/useAlertPolling";
 
 const CLERK_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -40,14 +41,16 @@ export default function RootLayout() {
 
   return (
     <ClerkProvider tokenCache={tokenCache} publishableKey={CLERK_PUBLISHABLE_KEY}>
-      {/* ✅ CRITICAL FIX: ThemeProvider must wrap EVERYTHING including SignedIn/SignedOut */}
+      {/* ✅ CRITICAL FIX: ThemeProvider & LanguageProvider must wrap EVERYTHING including SignedIn/SignedOut */}
       <ThemeProvider>
-        <SignedIn>
-          <InitialLayout />
-        </SignedIn>
-        <SignedOut>
-          <Slot />
-        </SignedOut>
+        <LanguageProvider>
+          <SignedIn>
+            <InitialLayout />
+          </SignedIn>
+          <SignedOut>
+            <Slot />
+          </SignedOut>
+        </LanguageProvider>
       </ThemeProvider>
     </ClerkProvider>
   );
