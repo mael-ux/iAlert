@@ -178,6 +178,23 @@ def check_disasters(base):
     return True, "%s events from %s" % (len(events), ", ".join(sources) if sources else "none")
 
 
+def check_translate(base):
+    status, body, err = http_request(
+        "POST",
+        base + "/api/translate",
+        payload={"texts": ["Hello", "Wildfire alert"], "target_lang": "es"},
+    )
+    if err:
+        return False, err
+    if status != 200:
+        return False, "expected 200, got %s (%s)" % (status, body)
+    if not isinstance(body, dict) or "translations" not in body:
+        return False, "unexpected body: %s" % body
+    if len(body["translations"]) != 2:
+        return False, "expected 2 translations, got %s" % body["translations"]
+    return True, "provider: %s, output: %s" % (body.get("provider"), body["translations"])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Manual stdlib-only smoke check for the iAlert AI service."
@@ -204,6 +221,7 @@ def main(argv=None):
         ("chat valid message (503 keyless / 200 keyed)",)
         + check_chat_valid_message(base),
         ("unknown path -> 404 JSON",) + check_unknown_path(base),
+        ("translate batch 200",) + check_translate(base),
     ]
     if args.live:
         results.append(("disasters live",) + check_disasters(base))
