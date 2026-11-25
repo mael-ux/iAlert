@@ -28,8 +28,26 @@ This runs sequentially:
   - Tests `DisasterService` concurrency and cache contracts.
 - **`AI/test_chat.py`** (9 tests, offline):
   - Validates tool schema naming, 401 error mapping, cache TTL, per-minute guard trips, and attribution enforcement.
-- **`AI/test_api.py --live`** (9 smoke checks, requires running server):
-  - Tests live HTTP status across all public endpoints and validates multi-source responses.
+- **`AI/test_translation.py`** (15 tests, offline):
+  - Validates translation adapter pattern (`BaseTranslator`, `GeminiTranslator`, `DeepLTranslator`).
+  - Tests structured JSON batch prompting, error fallbacks to raw text, and in-memory LRU caching.
+- **`AI/test_api.py --live`** (10 smoke checks, requires running server):
+  - Tests live HTTP status across all public endpoints (`/`, `/api/health`, `/api/continents`, `/api/countries`, `/api/disasters/sources`, `/api/chat`, `/api/translate`).
+
+### Frontend E2E Suite (Playwright)
+- **`e2e_test_ialert.py`** (15 automated browser checks against web target `http://localhost:8081`):
+  - **Initial State:** Validates default Spanish UI, settings titles, and bottom navigation tabs.
+  - **Interactive Modal:** Opens the multi-language selector modal, selects English, and verifies clean modal dismissal.
+  - **Hot-Reloading:** Verifies real-time translation of UI elements without reloading the page (tabs change to Weather, Home, Feed, Profile).
+  - **Multi-Screen Localizations:** Navigates across Feed, Alert Settings, and Zones screens verifying localized headers, categories, and placeholders.
+  - **Reversibility & Persistence:** Switches back to Spanish, validates instant reversion, and tests `AsyncStorage` persistence across browser hard reloads (`page.reload()`).
+  - **Screenshots:** Automatically records proof captures for each step in `/tmp/e2e_*.png`.
+
+### Data Integrity & Taxonomy Checks
+- **`mobile/locales/` (JSON Parity):**
+  - Validates 1:1 structural parity between `es.json` and `en.json` (178 keys, 0 missing, matching `{param}` interpolation tokens).
+- **`mobile/lib/disasterTaxonomy.js`:**
+  - Deterministic offline translations for NASA/GDACS hazard categories, USGS earthquake titles, and OpenWeather descriptions.
 
 ### Backend Tests
 - **`backend/test_incidents.js`**:
