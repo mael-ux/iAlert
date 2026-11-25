@@ -8,7 +8,8 @@ import { useLanguage } from '../LanguageContext';
 
 export default function UserScreen() {
   const { signOut, isSignedIn } = useAuth();
-  const { user } = useUser();
+  const { user: clerkUser } = useUser();
+  const user = clerkUser || (typeof window !== "undefined" && window.__E2E_BYPASS_AUTH__ ? { firstName: "Test", lastName: "User", primaryEmailAddress: { emailAddress: "tester@ialert.org" } } : null);
   const { theme } = useTheme();
   const { language, setLanguage, t, availableLanguages } = useLanguage();
   const router = useRouter(); 

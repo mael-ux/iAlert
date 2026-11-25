@@ -25,8 +25,9 @@ export default function TabsLayout() {
     );
   }
 
-  // If not signed in, go to auth
-  if (!isSignedIn) return <Redirect href="/(auth)/sign-in" />;
+  // If not signed in, go to auth (unless E2E test bypass is explicitly active)
+  const isE2EBypass = typeof window !== "undefined" && Boolean(window.__E2E_BYPASS_AUTH__);
+  if (!isSignedIn && !isE2EBypass) return <Redirect href="/(auth)/sign-in" />;
 
   return (
     <Tabs
