@@ -6,7 +6,9 @@ import { ThemeProvider } from "./ThemeContext";
 import { LanguageProvider } from "./LanguageContext";
 import { useAlertPolling } from "./hooks/useAlertPolling";
 
-const CLERK_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
+const CLERK_PUBLISHABLE_KEY =
+  process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ||
+  "pk_test_aW1tdW5lLWJvYmNhdC00My5jbGVyay5hY2NvdW50cy5kZXYk";
 
 const tokenCache = {
   async getToken(key) {
