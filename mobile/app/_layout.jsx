@@ -13,14 +13,15 @@ const CLERK_PUBLISHABLE_KEY =
 const tokenCache = {
   async getToken(key) {
     try {
-      return SecureStore.getItemAsync(key);
+      const item = await SecureStore.getItemAsync(key);
+      return item;
     } catch (err) {
       return null;
     }
   },
   async saveToken(key, value) {
     try {
-      return SecureStore.setItemAsync(key, value);
+      await SecureStore.setItemAsync(key, value);
     } catch (err) {
       return;
     }

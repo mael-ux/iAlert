@@ -1,6 +1,6 @@
 // mobile/locales/index.js
-const es = require('./es.json');
-const en = require('./en.json');
+import es from './es.json';
+import en from './en.json';
 
 export const DICTIONARIES = {
   es,
