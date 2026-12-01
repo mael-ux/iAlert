@@ -215,31 +215,33 @@ export default function UserScreen() {
               {t('user.selectLanguage')}
             </Text>
             
-            {availableLanguages.map((item) => {
-              const isSelected = item.code === language;
-              return (
-                <TouchableOpacity
-                  key={item.code}
-                  style={[
-                    styles.langOption,
-                    { borderColor: isSelected ? theme.primary : theme.border },
-                    isSelected && { backgroundColor: theme.primary + '15' }
-                  ]}
-                  onPress={() => {
-                    setLanguage(item.code);
-                    setIsLangModalVisible(false);
-                  }}
-                >
-                  <Text style={styles.langFlag}>{item.flag}</Text>
-                  <Text style={[styles.langText, { color: theme.text, fontWeight: isSelected ? '700' : '400' }]}>
-                    {item.label}
-                  </Text>
-                  {isSelected && (
-                    <Ionicons name="checkmark-circle" size={22} color={theme.primary} />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
+            <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
+              {availableLanguages.map((item) => {
+                const isSelected = item.code === language;
+                return (
+                  <TouchableOpacity
+                    key={item.code}
+                    style={[
+                      styles.langOption,
+                      { borderColor: isSelected ? theme.primary : theme.border },
+                      isSelected && { backgroundColor: theme.primary + '15' }
+                    ]}
+                    onPress={() => {
+                      setLanguage(item.code);
+                      setIsLangModalVisible(false);
+                    }}
+                  >
+                    <Text style={styles.langFlag}>{item.flag}</Text>
+                    <Text style={[styles.langText, { color: theme.text, fontWeight: isSelected ? '700' : '400' }]}>
+                      {item.label}
+                    </Text>
+                    {isSelected && (
+                      <Ionicons name="checkmark-circle" size={22} color={theme.primary} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
 
             <TouchableOpacity
               style={[styles.modalCloseBtn, { backgroundColor: theme.primary }]}

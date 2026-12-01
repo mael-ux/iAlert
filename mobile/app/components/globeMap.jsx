@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AI_API_URL, API_URL } from "../../constants/api";
 import { useLanguage } from "../LanguageContext";
 import { translateDisasterCategory, translateEarthquakeTitle } from "../../lib/disasterTaxonomy";
+import TranslatedText from "./TranslatedText";
 
 // Source display names & colors for legend badges
 const SOURCE_INFO = {
@@ -568,9 +569,11 @@ export default function GlobeMap({ style }) {
                 </TouchableOpacity>
               </View>
 
-              <Text style={modalStyles.title}>
-                {selectedEvent?.title ? translateEarthquakeTitle(selectedEvent.title, language) : 'Event'}
-              </Text>
+              <TranslatedText
+                text={selectedEvent?.title ? translateEarthquakeTitle(selectedEvent.title, language) : 'Event'}
+                enabled={Boolean(selectedEvent?.title) && (translateEarthquakeTitle(selectedEvent.title, language) === selectedEvent.title || (language !== 'es' && language !== 'en'))}
+                style={modalStyles.title}
+              />
               
               <View style={modalStyles.metaRow}>
                 <View style={modalStyles.badge}>
@@ -607,7 +610,10 @@ export default function GlobeMap({ style }) {
               )}
 
               {selectedEvent?.description ? (
-                <Text style={modalStyles.description}>{selectedEvent.description}</Text>
+                <TranslatedText
+                  text={selectedEvent.description}
+                  style={modalStyles.description}
+                />
               ) : null}
 
               <TouchableOpacity

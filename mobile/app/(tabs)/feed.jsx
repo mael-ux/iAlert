@@ -19,6 +19,7 @@ import { API_URL } from "../../constants/api";
 import * as Location from "expo-location";
 import { CATEGORY_META, TIER_META, timeAgo } from "../../lib/incidentMeta";
 import { translateDisasterCategory, translateEarthquakeTitle } from "../../lib/disasterTaxonomy";
+import TranslatedText from "../components/TranslatedText";
 
 const TABS = [
   { key: "near", label: "Cerca de mí", icon: "locate" },
@@ -34,6 +35,7 @@ function IncidentCard({ incident, theme, onPress }) {
   const community = incident.origin === "community";
   const heading = community ? `${categoryLabel} ${language === 'es' ? 'reportado' : 'reported'}` : translateEarthquakeTitle(incident.title, language);
   const snippet = incident.latestReport?.description || (community ? "" : categoryLabel);
+  const shouldLiveTranslateTitle = !community && (heading === incident.title || (language !== 'es' && language !== 'en'));
   return (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
@@ -47,7 +49,12 @@ function IncidentCard({ incident, theme, onPress }) {
             <Ionicons name={meta.icon} size={22} color={meta.color} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>{heading}</Text>
+            <TranslatedText
+              text={heading}
+              enabled={shouldLiveTranslateTitle}
+              style={[styles.cardTitle, { color: theme.text }]}
+              numberOfLines={2}
+            />
             <Text style={[styles.cardMeta, { color: theme.textLight }]}>
               {timeAgo(incident.startedAt)}
               {incident.distanceKm != null ? ` · a ${Math.round(incident.distanceKm)} km` : ""}
@@ -84,7 +91,12 @@ function IncidentCard({ incident, theme, onPress }) {
         </View>
 
         {!!snippet && (
-          <Text style={{ color: theme.text, marginTop: 10, opacity: 0.85 }} numberOfLines={2}>{snippet}</Text>
+          <TranslatedText
+            text={snippet}
+            enabled={Boolean(incident.latestReport?.description) || (language !== 'es' && language !== 'en')}
+            style={{ color: theme.text, marginTop: 10, opacity: 0.85 }}
+            numberOfLines={2}
+          />
         )}
         {incident.latestReport?.photo && (
           <Image source={{ uri: incident.latestReport.photo }} style={styles.thumb} />

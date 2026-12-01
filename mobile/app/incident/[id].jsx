@@ -9,6 +9,7 @@ import { API_URL } from "../../constants/api";
 import { CATEGORY_META, TIER_META, timeAgo } from "../../lib/incidentMeta";
 import { getCoordsQuiet } from "../../lib/location";
 import { translateEarthquakeTitle, translateDisasterCategory } from "../../lib/disasterTaxonomy";
+import TranslatedText from "../components/TranslatedText";
 
 const STALE_HOURS = 6; // ask "still there?" when nobody confirmed for this long
 
@@ -114,12 +115,14 @@ export default function IncidentDetailScreen() {
 
       <View style={styles.row}>
         <Ionicons name={meta.icon} size={26} color={meta.color} />
-        <Text style={[styles.title, { color: theme.text, flex: 1 }]}>
-          {translateEarthquakeTitle(incident.title, language)}
-        </Text>
+        <TranslatedText
+          text={translateEarthquakeTitle(incident.title, language)}
+          enabled={translateEarthquakeTitle(incident.title, language) === incident.title || (language !== 'es' && language !== 'en')}
+          style={[styles.title, { color: theme.text, flex: 1 }]}
+        />
       </View>
       <Text style={[styles.meta, { color: theme.textLight }]}>
-        {meta.label} · {incident.severity} · {timeAgo(incident.startedAt)}
+        {translateDisasterCategory(incident.category, language)} · {incident.severity} · {timeAgo(incident.startedAt)}
       </Text>
 
       <View style={[styles.tierBox, { borderColor: tier.color }]}>
@@ -212,8 +215,16 @@ export default function IncidentDetailScreen() {
           <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('incident.recommendationsTitle')}</Text>
           {recs.map((r) => (
             <View key={r.id} style={[styles.card, card]}>
-              <Text style={[styles.cardTitle, { color: theme.text }]}>{r.title}</Text>
-              <Text style={{ color: theme.text, marginTop: 4 }}>{r.body}</Text>
+              <TranslatedText
+                text={r.title}
+                enabled={language !== 'es' && language !== 'en'}
+                style={[styles.cardTitle, { color: theme.text }]}
+              />
+              <TranslatedText
+                text={r.body}
+                enabled={language !== 'es' && language !== 'en'}
+                style={{ color: theme.text, marginTop: 4 }}
+              />
               <Text style={{ color: theme.textLight, fontSize: 12, marginTop: 6 }}>Fuente: {r.sourceOrg}</Text>
             </View>
           ))}
@@ -244,7 +255,11 @@ export default function IncidentDetailScreen() {
               {r.trustedAuthor && <View style={[styles.kindTag, { backgroundColor: "#2e9e5b22" }]}><Text style={[styles.kindTagText, { color: "#2e9e5b" }]}>HISTORIAL CONFIABLE</Text></View>}
               {r.mine && <View style={[styles.kindTag, { backgroundColor: "#8882" }]}><Text style={[styles.kindTagText, { color: theme.textLight }]}>TÚ</Text></View>}
             </View>
-            <Text style={{ color: theme.text }}>{r.description || "(sin descripción)"}</Text>
+            <TranslatedText
+              text={r.description || (language === 'es' ? "(sin descripción)" : "(no description)")}
+              enabled={Boolean(r.description)}
+              style={{ color: theme.text }}
+            />
             {(r.media || []).filter((m) => /^https?:/.test(m.url)).map((m, i) => (
               <View key={i} style={{ marginTop: 8 }}>
                 <Image source={{ uri: m.url }} style={{ width: "100%", height: 180, borderRadius: 10 }} />
