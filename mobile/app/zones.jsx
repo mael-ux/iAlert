@@ -25,7 +25,7 @@ export default function ZonesScreen() {
   const { user: clerkUser } = useUser();
   const user = resolveEffectiveUser(clerkUser);
   const { theme } = useTheme(); // Use Theme hook
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const router = useRouter();
 
   const [isLoading, setIsLoading] = useState(false);
@@ -60,7 +60,7 @@ export default function ZonesScreen() {
       setSavedZones(data);
     } catch (error) {
       console.error("❌ Failed to fetch zones:", error);
-      showAlert("Error", "Could not load your saved zones.");
+      showAlert(t('common.error'), t('zones.loadError'));
     } finally {
       setIsLoading(false);
     }
@@ -69,7 +69,7 @@ export default function ZonesScreen() {
   // --- 2. Search for a New City (using backend endpoint) ---
   const handleSearch = async () => {
     if (searchQuery.trim().length < 3) {
-      showAlert("Search", "Please enter at least 3 characters");
+      showAlert(t('common.search'), t('zones.searchMinChars'));
       return;
     }
     
@@ -91,7 +91,7 @@ export default function ZonesScreen() {
       setSearchResults(data);
     } catch (error) {
       console.error("❌ Search error:", error);
-      showAlert("Error", "Could not complete search. Check your connection.");
+      showAlert(t('common.error'), t('zones.searchError'));
     } finally {
       setIsSearching(false);
     }
@@ -100,7 +100,7 @@ export default function ZonesScreen() {
   // --- 3. Add a City from Search Results ---
   const handleAddZone = async (result) => {
     if (savedZones.length >= MAX_ZONES) {
-      showAlert("Limit Reached", `You can only save up to ${MAX_ZONES} zones.`);
+      showAlert(t('zones.limitReachedTitle'), t('zones.limitReachedMsg', { max: MAX_ZONES }));
       return;
     }
     
@@ -121,7 +121,7 @@ export default function ZonesScreen() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to save zone");
+        throw new Error(errorData.error || t('zones.saveError'));
       }
       
       const savedZone = await response.json();
@@ -132,23 +132,23 @@ export default function ZonesScreen() {
       setSearchQuery('');
       setSearchResults([]);
       
-      showAlert("Success", `Added ${newZone.title}`);
+      showAlert(t('common.success'), t('zones.addedMsg', { title: newZone.title }));
       
     } catch (error) {
       console.error("❌ Add zone error:", error);
-      showAlert("Error", error.message || "Could not save the zone.");
+      showAlert(t('common.error'), error.message || t('zones.saveError'));
     }
   };
 
   // --- 4. Delete a Saved Zone ---
   const handleDeleteZone = async (zone) => {
     showAlert(
-      "Delete Zone",
-      `Remove ${zone.title}?`,
+      t('zones.deleteTitle'),
+      t('zones.deleteConfirm', { title: zone.title }),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t('common.cancel'), style: "cancel" },
         { 
-          text: "Delete", 
+          text: t('common.delete'), 
           style: "destructive", 
           onPress: async () => {
             try {
@@ -158,7 +158,7 @@ export default function ZonesScreen() {
               });
               
               if (!response.ok) {
-                throw new Error("Failed to delete");
+                throw new Error(t('zones.deleteError'));
               }
               
               console.log(`✅ Zone deleted: ${zone.id}`);
@@ -166,7 +166,7 @@ export default function ZonesScreen() {
               
             } catch (error) {
               console.error("❌ Delete zone error:", error);
-              showAlert("Error", "Could not delete the zone.");
+              showAlert(t('common.error'), t('zones.deleteError'));
             }
           }
         }
@@ -208,7 +208,7 @@ export default function ZonesScreen() {
       <SafeAreaWrapper style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={styles.centerContent}>
           <Text style={[styles.errorText, { color: theme.text }]}>
-            {language === 'es' ? 'Por favor inicia sesión para gestionar zonas' : 'Please sign in to manage zones'}
+            {t('zones.signInRequired')}
           </Text>
         </View>
       </SafeAreaWrapper>
@@ -234,7 +234,7 @@ export default function ZonesScreen() {
                 borderColor: theme.border 
               }
             ]}
-            placeholder={language === 'es' ? 'Buscar una ciudad...' : 'Search for a city...'}
+            placeholder={t('zones.searchPlaceholder')}
             placeholderTextColor={theme.textLight}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -260,7 +260,7 @@ export default function ZonesScreen() {
       ) : (
         <View style={[styles.limitContainer, { backgroundColor: theme.primary + '20' }]}>
           <Text style={[styles.limitText, { color: theme.primary }]}>
-            ✓ You've reached the maximum of {MAX_ZONES} zones
+            {t('zones.maxReachedBanner', { max: MAX_ZONES })}
           </Text>
         </View>
       )}
@@ -269,7 +269,7 @@ export default function ZonesScreen() {
       {searchResults.length > 0 && (
         <View style={styles.resultsContainer}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>
-            {language === 'es' ? 'Resultados de búsqueda:' : 'Search Results:'}
+            {t('zones.searchResultsTitle')}
           </Text>
           <FlatList
             data={searchResults}
@@ -294,10 +294,10 @@ export default function ZonesScreen() {
           <View style={styles.emptyContainer}>
             <Ionicons name="location-outline" size={64} color={theme.textLight} />
             <Text style={[styles.emptyText, { color: theme.text }]}>
-              {language === 'es' ? 'Aún no tienes zonas guardadas' : 'No zones saved yet'}
+              {t('zones.emptyTitle')}
             </Text>
             <Text style={[styles.emptySubtext, { color: theme.textLight }]}>
-              {language === 'es' ? 'Busca ciudades arriba para agregarlas' : 'Search for cities above to add them'}
+              {t('zones.emptySubtitle')}
             </Text>
           </View>
         ) : (

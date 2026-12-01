@@ -17,6 +17,7 @@ import { API_URL } from '../../constants/api';
 import { useTheme } from '../ThemeContext';
 import { useLanguage } from '../LanguageContext';
 import { translateWeatherDescription } from '../../lib/disasterTaxonomy';
+import { getLocaleTag } from '../../lib/incidentMeta';
 import { resolveEffectiveUser } from '../../lib/e2eAuth';
 
 const { width } = Dimensions.get('window');
@@ -61,25 +62,25 @@ export default function WeatherScreen() {
           const position =
             await Location.getCurrentPositionAsync({});
 
-          let subtitle = 'Tu Ubicación';
+          let cityName = null;
           try {
             const address =
               await Location.reverseGeocodeAsync({
                 latitude: position.coords.latitude,
                 longitude: position.coords.longitude,
               });
-            subtitle =
+            cityName =
               address[0]?.city ||
               address[0]?.region ||
-              'Tu Ubicación';
+              null;
           } catch (geoErr) {
             console.warn('Reverse geocode unavailable:', geoErr);
           }
 
           currentLoc = {
             id: 'current',
-            title: '📍 Ubicación Actual',
-            subtitle,
+            isCurrent: true,
+            cityName,
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
           };
@@ -101,8 +102,8 @@ export default function WeatherScreen() {
 
           zones = data.map(zone => ({
             id: zone.id,
+            isCurrent: false,
             title: zone.title,
-            subtitle: 'Zona Guardada',
             latitude: parseFloat(zone.latitude),
             longitude: parseFloat(zone.longitude),
           }));
@@ -260,6 +261,14 @@ export default function WeatherScreen() {
     weather,
     index
   ) => {
+    const locationTitle = location.isCurrent
+      ? t('weather.currentLocationTitle')
+      : location.title;
+    const locationSubtitle = location.isCurrent
+      ? (location.cityName || t('weather.yourLocation'))
+      : t('weather.savedZone');
+    const localeTag = getLocaleTag(language);
+
     if (!weather) {
       return (
         <View
@@ -278,7 +287,7 @@ export default function WeatherScreen() {
               { color: theme.textLight },
             ]}
           >
-            Datos no disponibles
+            {t('weather.unavailable')}
           </Text>
         </View>
       );
@@ -323,7 +332,7 @@ export default function WeatherScreen() {
     const sunrise = weather.sys?.sunrise
       ? new Date(
           weather.sys.sunrise * 1000
-        ).toLocaleTimeString('es-ES', {
+        ).toLocaleTimeString(localeTag, {
           hour: '2-digit',
           minute: '2-digit',
         })
@@ -332,7 +341,7 @@ export default function WeatherScreen() {
     const sunset = weather.sys?.sunset
       ? new Date(
           weather.sys.sunset * 1000
-        ).toLocaleTimeString('es-ES', {
+        ).toLocaleTimeString(localeTag, {
           hour: '2-digit',
           minute: '2-digit',
         })
@@ -389,7 +398,7 @@ export default function WeatherScreen() {
                     },
                   ]}
                 >
-                  {location.title}
+                  {locationTitle}
                 </Text>
 
                 <Text
@@ -400,7 +409,7 @@ export default function WeatherScreen() {
                     },
                   ]}
                 >
-                  {location.subtitle}
+                  {locationSubtitle}
                 </Text>
               </View>
 

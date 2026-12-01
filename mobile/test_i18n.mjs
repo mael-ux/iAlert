@@ -12,6 +12,12 @@ import {
   protectPlaceholders,
   restorePlaceholders,
 } from './lib/translationPlaceholders.js';
+import {
+  getTierMeta,
+  timeAgo,
+  translateSeverity,
+  getLocaleTag,
+} from './lib/incidentMeta.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const es = JSON.parse(fs.readFileSync(path.join(__dirname, 'locales/es.json'), 'utf8'));
@@ -139,4 +145,34 @@ test('translationPlaceholders protects and restores interpolation tokens safely'
   assert.equal(plain.masked, 'Emergency Alert');
   assert.deepEqual(plain.tokens, []);
   assert.equal(restorePlaceholders('Alerte d’urgence', plain.tokens, 'Emergency Alert'), 'Alerte d’urgence');
+});
+
+test('incidentMeta localizes tier metadata, relative time, severity, and locale tags', () => {
+  const makeT = (dict) => (path, params = {}) => {
+    const val = path.split('.').reduce((acc, k) => acc?.[k], dict);
+    if (typeof val !== 'string') return path;
+    return val.replace(/\{(\w+)\}/g, (_, k) => (k in params ? String(params[k]) : `{${k}}`));
+  };
+  const tEs = makeT(es);
+  const tEn = makeT(en);
+
+  assert.equal(getTierMeta(tEs).legit.label, 'Verificado');
+  assert.equal(getTierMeta(tEn).legit.label, 'Verified');
+  assert.equal(getTierMeta(tEn).likely.label, 'Likely');
+  assert.equal(getTierMeta(tEn).unverified.label, 'Unverified');
+
+  assert.equal(translateSeverity('high', tEs), 'Alta');
+  assert.equal(translateSeverity('high', tEn), 'High');
+  assert.equal(translateSeverity('critical', tEn), 'Critical');
+
+  assert.equal(getLocaleTag('es'), 'es-ES');
+  assert.equal(getLocaleTag('en'), 'en-US');
+  assert.equal(getLocaleTag('fr'), 'fr-FR');
+
+  const now = Date.now();
+  assert.equal(timeAgo(new Date(now - 10 * 1000), tEn), 'just now');
+  assert.equal(timeAgo(new Date(now - 5 * 60 * 1000), tEn), '5m ago');
+  assert.equal(timeAgo(new Date(now - 5 * 60 * 1000), tEs), 'hace 5 min');
+  assert.equal(timeAgo(new Date(now - 3 * 3600 * 1000), tEn), '3h ago');
+  assert.equal(timeAgo(new Date(now - 72 * 3600 * 1000), tEn), '3d ago');
 });

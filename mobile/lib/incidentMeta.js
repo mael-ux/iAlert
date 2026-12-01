@@ -22,10 +22,53 @@ export const TIER_META = {
   unverified: { label: "Sin verificar", color: "#8a8a8a", icon: "shield-outline" },
 };
 
-export function timeAgo(date) {
-  const mins = Math.max(0, Math.round((Date.now() - new Date(date).getTime()) / 60000));
-  if (mins < 60) return `hace ${mins} min`;
+export function getTierMeta(t) {
+  const resolveLabel = (key, fallback) => (typeof t === "function" ? t(key) : fallback);
+  return {
+    legit: { ...TIER_META.legit, label: resolveLabel("incident.tierVerified", TIER_META.legit.label) },
+    likely: { ...TIER_META.likely, label: resolveLabel("incident.tierLikely", TIER_META.likely.label) },
+    unverified: { ...TIER_META.unverified, label: resolveLabel("incident.tierUnverified", TIER_META.unverified.label) },
+  };
+}
+
+export function translateSeverity(severity, t) {
+  if (!severity) return "";
+  const key = String(severity).toLowerCase();
+  if (["low", "medium", "high", "critical"].includes(key) && typeof t === "function") {
+    return t(`severity.${key}`);
+  }
+  return severity;
+}
+
+const LOCALE_TAGS = {
+  es: "es-ES",
+  en: "en-US",
+  fr: "fr-FR",
+  pt: "pt-BR",
+  de: "de-DE",
+  it: "it-IT",
+  ja: "ja-JP",
+  zh: "zh-CN",
+};
+
+export function getLocaleTag(language) {
+  return LOCALE_TAGS[language] || language || undefined;
+}
+
+export function timeAgo(dateInput, tOrLang) {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(dateInput).getTime()) / 60000));
+  if (typeof tOrLang === "function") {
+    if (mins < 1) return tOrLang("time.justNow");
+    if (mins < 60) return tOrLang("time.minAgo", { count: mins });
+    const h = Math.round(mins / 60);
+    if (h < 48) return tOrLang("time.hoursAgo", { count: h });
+    return tOrLang("time.daysAgo", { count: Math.round(h / 24) });
+  }
+  const useEn = typeof tOrLang === "string" && tOrLang !== "es";
+  if (mins < 1) return useEn ? "just now" : "justo ahora";
+  if (mins < 60) return useEn ? `${mins}m ago` : `hace ${mins} min`;
   const h = Math.round(mins / 60);
-  if (h < 48) return `hace ${h} h`;
-  return `hace ${Math.round(h / 24)} d`;
+  if (h < 48) return useEn ? `${h}h ago` : `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return useEn ? `${d}d ago` : `hace ${d} d`;
 }

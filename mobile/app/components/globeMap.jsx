@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { View, StyleSheet, ActivityIndicator, Modal, Text, TouchableOpacity, ScrollView, Platform } from "react-native";
 import { WebView } from "react-native-webview";
 import { useNavigation, useRouter } from 'expo-router';
@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AI_API_URL, API_URL } from "../../constants/api";
 import { useLanguage } from "../LanguageContext";
 import { translateDisasterCategory, translateEarthquakeTitle } from "../../lib/disasterTaxonomy";
+import { getLocaleTag, translateSeverity } from "../../lib/incidentMeta";
 import { showAlert } from "../../lib/platformAlert";
 import TranslatedText from "./TranslatedText";
 
@@ -16,7 +17,7 @@ const SOURCE_INFO = {
   gdacs: { name: "GDACS", color: "#ea4335" },
   usgs: { name: "USGS", color: "#fbbc05" },
   reliefweb: { name: "ReliefWeb", color: "#34a853" },
-  community: { name: "Comunidad iAlert", color: "#2e9e5b" },
+  community: { name: "iAlert Community", color: "#2e9e5b" },
   default: { name: "Unknown", color: "#9aa0a6" },
 };
 
@@ -47,6 +48,14 @@ export default function GlobeMap({ style }) {
   const navigation = useNavigation();
   const router = useRouter();
   const { t, language } = useLanguage();
+  const webViewRef = useRef(null);
+  const iframeRef = useRef(null);
+
+  const getSourceName = (source) => {
+    if (source === 'community') return t('globe.communitySource');
+    if (SOURCE_INFO[source]) return SOURCE_INFO[source].name;
+    return source || t('globe.unknownSource');
+  };
 
   // Map a globe event (AI-service id) to its incident in our database
   const resolveIncidentId = async (evt) => {
@@ -62,7 +71,7 @@ export default function GlobeMap({ style }) {
   };
   const openInFeed = async () => {
     const incidentId = await resolveIncidentId(selectedEvent);
-    if (!incidentId) return showAlert('Aún no disponible', 'Este evento todavía no está en el feed. Intenta de nuevo en unos minutos.');
+    if (!incidentId) return showAlert(t('globe.notAvailableTitle'), t('globe.notAvailableMessage'));
     setModalVisible(false);
     router.push(`/incident/${incidentId}`);
   };
@@ -99,7 +108,14 @@ export default function GlobeMap({ style }) {
     }
   }, [navigation]);
 
-  const buildGlobe = (events) => {
+  const escapeHtml = (str) =>
+    String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+  const buildGlobe = (events, infoLabel) => {
+    const safeInfoLabel = escapeHtml(infoLabel || t('globe.activeEventsLoaded', { count: events.length }));
     const html = `
       <!DOCTYPE html>
       <html>
@@ -130,8 +146,17 @@ export default function GlobeMap({ style }) {
           <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
         </head>
         <body>
-          <div id="info">${events.length} active events loaded</div>
+          <div id="info">${safeInfoLabel}</div>
           <script>
+            window.addEventListener('message', (e) => {
+              try {
+                const msg = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+                if (msg && msg.type === 'setInfoText') {
+                  const el = document.getElementById('info');
+                  if (el) el.textContent = msg.text;
+                }
+              } catch (_) {}
+            });
             const DISASTER_INFO = ${JSON.stringify(DISASTER_INFO)};
             const DISASTERS = ${JSON.stringify(events)};
             
@@ -402,6 +427,22 @@ export default function GlobeMap({ style }) {
     };
   }, []);
 
+  const activeEventsInfoLabel = t('globe.activeEventsLoaded', { count: disastersData.length });
+
+  useEffect(() => {
+    if (loading || !htmlContent) return;
+    if (Platform.OS === 'web') {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ type: 'setInfoText', text: activeEventsInfoLabel }),
+        '*'
+      );
+    } else if (webViewRef.current) {
+      webViewRef.current.injectJavaScript(
+        `(function(){var el=document.getElementById('info');if(el)el.textContent=${JSON.stringify(activeEventsInfoLabel)};})();true;`
+      );
+    }
+  }, [activeEventsInfoLabel, loading, htmlContent]);
+
   // Web message listener for iframe interaction
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -485,12 +526,20 @@ export default function GlobeMap({ style }) {
     <View style={styles.container}>
       {Platform.OS === 'web' ? (
         <iframe
-          title="3D Globe"
+          ref={iframeRef}
+          title={t('home.exploreGlobe')}
           srcDoc={htmlContent}
+          onLoad={() => {
+            iframeRef.current?.contentWindow?.postMessage(
+              JSON.stringify({ type: 'setInfoText', text: activeEventsInfoLabel }),
+              '*'
+            );
+          }}
           style={{ width: '100%', height: '100%', border: 'none', backgroundColor: '#000' }}
         />
       ) : (
         <WebView
+          ref={webViewRef}
           originWhitelist={['*']}
           source={{ html: htmlContent }}
           style={styles.webview}
@@ -517,7 +566,7 @@ export default function GlobeMap({ style }) {
               {Object.entries(sourceCounts).map(([source, count]) => (
                 <View key={source} style={[styles.sourceBadge, { backgroundColor: (SOURCE_INFO[source]?.color || SOURCE_INFO.default.color) + '20' }]}>
                   <Text style={[styles.sourceBadgeText, { color: SOURCE_INFO[source]?.color || SOURCE_INFO.default.color }]}>
-                    {SOURCE_INFO[source]?.name || source}: {count}
+                    {getSourceName(source)}: {count}
                   </Text>
                 </View>
               ))}
@@ -572,7 +621,7 @@ export default function GlobeMap({ style }) {
               </View>
 
               <TranslatedText
-                text={selectedEvent?.title ? translateEarthquakeTitle(selectedEvent.title, language) : 'Event'}
+                text={selectedEvent?.title ? translateEarthquakeTitle(selectedEvent.title, language) : t('globe.defaultEventTitle')}
                 enabled={Boolean(selectedEvent?.title) && (translateEarthquakeTitle(selectedEvent.title, language) === selectedEvent.title || (language !== 'es' && language !== 'en'))}
                 sourceLang={selectedEvent?.source !== 'community' ? 'en' : undefined}
                 style={modalStyles.title}
@@ -587,19 +636,19 @@ export default function GlobeMap({ style }) {
                 {selectedEvent?.source && (
                   <View style={[modalStyles.badge, { backgroundColor: (SOURCE_INFO[selectedEvent.source]?.color || SOURCE_INFO.default.color) + '15' }]}>
                     <Text style={[modalStyles.badgeText, { color: SOURCE_INFO[selectedEvent.source]?.color || SOURCE_INFO.default.color }]}>
-                      {SOURCE_INFO[selectedEvent.source]?.name || selectedEvent.source}
+                      {getSourceName(selectedEvent.source)}
                     </Text>
                   </View>
                 )}
                 {selectedEvent?.severity && (
                   <View style={[modalStyles.badge, { backgroundColor: SEVERITY_THEMES[selectedEvent.severity]?.bg || '#eee' }]}>
                     <Text style={[modalStyles.badgeText, { color: SEVERITY_THEMES[selectedEvent.severity]?.text || '#333' }]}>
-                      {selectedEvent.severity.toUpperCase()}
+                      {translateSeverity(selectedEvent.severity, t).toUpperCase()}
                     </Text>
                   </View>
                 )}
                 <Text style={modalStyles.date}>
-                  {selectedEvent?.date ? new Date(selectedEvent.date).toLocaleDateString() : ''}
+                  {selectedEvent?.date ? new Date(selectedEvent.date).toLocaleDateString(getLocaleTag(language)) : ''}
                 </Text>
               </View>
 
@@ -607,7 +656,7 @@ export default function GlobeMap({ style }) {
                 <View style={modalStyles.infoSection}>
                   <Ionicons name="speedometer-outline" size={18} color={COLORS.primary} />
                   <Text style={modalStyles.infoText}>
-                    Telemetry Magnitude / Intensity: {selectedEvent.magnitude}
+                    {t('globe.telemetryMagnitude', { magnitude: selectedEvent.magnitude })}
                   </Text>
                 </View>
               )}
@@ -638,19 +687,21 @@ export default function GlobeMap({ style }) {
               {corroboratingSources.length > 0 && (
                 <View style={modalStyles.corroborationContainer}>
                   <Text style={modalStyles.corroborationHeading}>
-                    Corroborating Telemetry ({corroboratingSources.length} nearby)
+                    {t('globe.corroboratingTelemetry', { count: corroboratingSources.length })}
                   </Text>
                   {corroboratingSources.map((c) => (
                     <View key={c.id} style={modalStyles.corroborationItem}>
                       <View style={modalStyles.corroborationTop}>
                         <View style={[modalStyles.badge, { backgroundColor: (SOURCE_INFO[c.source]?.color || SOURCE_INFO.default.color) + '18' }]}>
                           <Text style={[modalStyles.badgeText, { color: SOURCE_INFO[c.source]?.color || SOURCE_INFO.default.color }]}>
-                            {SOURCE_INFO[c.source]?.name || c.source}
+                            {getSourceName(c.source)}
                           </Text>
                         </View>
-                        <Text style={modalStyles.distanceText}>{c.distanceKm} km away</Text>
+                        <Text style={modalStyles.distanceText}>{t('feed.distanceKm', { distance: c.distanceKm })}</Text>
                       </View>
-                      <Text style={modalStyles.corroborationTitle} numberOfLines={1}>{c.title}</Text>
+                      <Text style={modalStyles.corroborationTitle} numberOfLines={1}>
+                        {translateEarthquakeTitle(c.title, language)}
+                      </Text>
                     </View>
                   ))}
                 </View>
@@ -662,7 +713,7 @@ export default function GlobeMap({ style }) {
                 onPress={reportOnThis}
               >
                 <Ionicons name="megaphone-outline" size={18} color={COLORS.primary} />
-                <Text style={modalStyles.reportCtaText}>Report Observations for this Zone</Text>
+                <Text style={modalStyles.reportCtaText}>{t('globe.reportObservations')}</Text>
               </TouchableOpacity>
 
               {selectedEvent?.link && (
@@ -674,7 +725,7 @@ export default function GlobeMap({ style }) {
                   }}
                 >
                   <Ionicons name="open-outline" size={20} color={COLORS.white} />
-                  <Text style={modalStyles.linkText}>View Official Source</Text>
+                  <Text style={modalStyles.linkText}>{t('globe.viewOfficialSource')}</Text>
                 </TouchableOpacity>
               )}
             </ScrollView>
