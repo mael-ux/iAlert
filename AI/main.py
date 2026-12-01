@@ -31,7 +31,7 @@ from AI.translation import translate_strings
 app = FastAPI(
     title="iAlert AI Service",
     description="GenAI chatbot and disaster-data API",
-    version="1.0.0"
+    version="1.1.0"
 )
 
 # CORS configuration - allows requests from your mobile app
