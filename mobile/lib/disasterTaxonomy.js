@@ -69,11 +69,48 @@ export const DISASTER_CATEGORIES = {
     en: 'Man-made Event',
     icon: 'alert-circle',
   },
+  cyclone: {
+    es: 'Ciclón / Huracán',
+    en: 'Cyclone / Hurricane',
+    icon: 'sync',
+  },
+  tsunami: {
+    es: 'Tsunami',
+    en: 'Tsunami',
+    icon: 'water',
+  },
+  water_color: {
+    es: 'Cambio de Color del Agua',
+    en: 'Water Color Change',
+    icon: 'color-fill',
+  },
+  other_hazard: {
+    es: 'Otro Peligro',
+    en: 'Other / Hazard',
+    icon: 'warning',
+  },
   other: {
     es: 'Otro Desastre',
     en: 'Other Disaster',
     icon: 'alert',
   },
+};
+
+const CATEGORY_ALIASES = {
+  severestorms: 'severe_storms',
+  severe_storm: 'severe_storms',
+  sealakeice: 'sea_lake_ice',
+  dusthaze: 'dust_haze',
+  tempextremes: 'temperature_extremes',
+  temp_extremes: 'temperature_extremes',
+  temp_extreme: 'temperature_extremes',
+  temperature_extreme: 'temperature_extremes',
+  temperatureextremes: 'temperature_extremes',
+  watercolor: 'water_color',
+  water_color_change: 'water_color',
+  cyclone_hurricane: 'cyclone',
+  hurricane: 'cyclone',
+  tropical_cyclone: 'cyclone',
 };
 
 export const COMPASS_DIRECTIONS = {
@@ -140,21 +177,30 @@ export const WEATHER_CONDITIONS = {
  */
 export function translateDisasterCategory(category, lang = 'es') {
   if (!category) return '';
-  const normalized = String(category).toLowerCase().replace(/[\s-]+/g, '_');
-  
+  const snake = String(category)
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+  const normalized = CATEGORY_ALIASES[snake] || snake;
+
   // Direct match
   if (DISASTER_CATEGORIES[normalized]) {
-    return DISASTER_CATEGORIES[normalized][lang] || DISASTER_CATEGORIES[normalized].es;
+    return DISASTER_CATEGORIES[normalized][lang] || DISASTER_CATEGORIES[normalized].en;
   }
 
   // Plural/singular fallback
   const singular = normalized.endsWith('s') ? normalized.slice(0, -1) : normalized;
-  if (DISASTER_CATEGORIES[singular]) {
-    return DISASTER_CATEGORIES[singular][lang] || DISASTER_CATEGORIES[singular].es;
+  const resolvedSingular = CATEGORY_ALIASES[singular] || singular;
+  if (DISASTER_CATEGORIES[resolvedSingular]) {
+    return DISASTER_CATEGORIES[resolvedSingular][lang] || DISASTER_CATEGORIES[resolvedSingular].en;
   }
-  const plural = normalized + 's';
-  if (DISASTER_CATEGORIES[plural]) {
-    return DISASTER_CATEGORIES[plural][lang] || DISASTER_CATEGORIES[plural].es;
+  const plural = `${normalized}s`;
+  const resolvedPlural = CATEGORY_ALIASES[plural] || plural;
+  if (DISASTER_CATEGORIES[resolvedPlural]) {
+    return DISASTER_CATEGORIES[resolvedPlural][lang] || DISASTER_CATEGORIES[resolvedPlural].en;
   }
 
   return category;
@@ -192,7 +238,7 @@ export function translateWeatherDescription(desc, lang = 'es') {
   if (!desc) return '';
   const key = String(desc).toLowerCase().trim();
   if (WEATHER_CONDITIONS[key]) {
-    return WEATHER_CONDITIONS[key][lang] || WEATHER_CONDITIONS[key].es;
+    return WEATHER_CONDITIONS[key][lang] || WEATHER_CONDITIONS[key].en;
   }
   return desc;
 }

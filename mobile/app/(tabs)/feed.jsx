@@ -52,6 +52,7 @@ function IncidentCard({ incident, theme, onPress }) {
             <TranslatedText
               text={heading}
               enabled={shouldLiveTranslateTitle}
+              sourceLang={!community ? 'en' : undefined}
               style={[styles.cardTitle, { color: theme.text }]}
               numberOfLines={2}
             />

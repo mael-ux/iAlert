@@ -118,6 +118,7 @@ export default function IncidentDetailScreen() {
         <TranslatedText
           text={translateEarthquakeTitle(incident.title, language)}
           enabled={translateEarthquakeTitle(incident.title, language) === incident.title || (language !== 'es' && language !== 'en')}
+          sourceLang={incident.origin !== 'community' ? 'en' : undefined}
           style={[styles.title, { color: theme.text, flex: 1 }]}
         />
       </View>

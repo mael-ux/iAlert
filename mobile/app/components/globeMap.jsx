@@ -572,6 +572,7 @@ export default function GlobeMap({ style }) {
               <TranslatedText
                 text={selectedEvent?.title ? translateEarthquakeTitle(selectedEvent.title, language) : 'Event'}
                 enabled={Boolean(selectedEvent?.title) && (translateEarthquakeTitle(selectedEvent.title, language) === selectedEvent.title || (language !== 'es' && language !== 'en'))}
+                sourceLang={selectedEvent?.source !== 'community' ? 'en' : undefined}
                 style={modalStyles.title}
               />
               
@@ -612,6 +613,7 @@ export default function GlobeMap({ style }) {
               {selectedEvent?.description ? (
                 <TranslatedText
                   text={selectedEvent.description}
+                  sourceLang={selectedEvent?.source !== 'community' ? 'en' : undefined}
                   style={modalStyles.description}
                 />
               ) : null}
