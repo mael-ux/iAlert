@@ -28,13 +28,20 @@ export default function EventDetailsScreen() {
   } = params;
 
   const openMap = () => {
-    if (coordinates) {
+    if (!coordinates) return;
+    try {
       const [lng, lat] = JSON.parse(coordinates);
       const url = Platform.select({
         ios: `maps:0,0?q=${lat},${lng}`,
         android: `geo:0,0?q=${lat},${lng}(${title})`,
+        web: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+        default: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
       });
-      Linking.openURL(url);
+      if (url) {
+        Linking.openURL(url);
+      }
+    } catch (err) {
+      console.warn('Invalid event coordinates:', err);
     }
   };
 
@@ -54,9 +61,18 @@ export default function EventDetailsScreen() {
 
         {/* Título del Evento */}
         <View style={[styles.section, { borderBottomColor: theme.border }]}>
-          <TranslatedText text={title} style={[styles.eventTitle, { color: theme.text }]} />
+          <TranslatedText
+            text={title}
+            enabled={Boolean(params.title)}
+            sourceLang="en"
+            style={[styles.eventTitle, { color: theme.text }]}
+          />
           {disasterTitle && (
-            <TranslatedText text={disasterTitle} style={[styles.disasterType, { color: theme.textLight }]} />
+            <TranslatedText
+              text={disasterTitle}
+              skipLanguages={['es']}
+              style={[styles.disasterType, { color: theme.textLight }]}
+            />
           )}
         </View>
 
@@ -84,7 +100,12 @@ export default function EventDetailsScreen() {
           </View>
           {/* Warning card usually stays yellow/orange, but we ensure text is readable */}
           <View style={styles.recommendationCard}>
-            <TranslatedText text={recommendation} style={styles.recommendationText} />
+            <TranslatedText
+              text={recommendation}
+              enabled={Boolean(params.recommendation)}
+              skipLanguages={['es']}
+              style={styles.recommendationText}
+            />
           </View>
         </View>
 

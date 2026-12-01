@@ -8,6 +8,7 @@ export function TranslatedText({
   text,
   enabled = true,
   skipLanguages = [],
+  sourceLang = null,
   style,
   numberOfLines,
   children,
@@ -18,6 +19,7 @@ export function TranslatedText({
   const shouldTranslate =
     enabled &&
     Boolean(source.trim()) &&
+    !(sourceLang && language === sourceLang) &&
     !skipLanguages.includes(language);
 
   const initialValue = shouldTranslate

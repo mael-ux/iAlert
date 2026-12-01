@@ -1,8 +1,9 @@
 // mobile/app/LanguageContext.jsx
-import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DICTIONARIES, AVAILABLE_LANGUAGES, DEFAULT_LANGUAGE } from '../locales';
-import { translateBatch } from '../lib/liveTranslate';
+import { translateBatchDetailed } from '../lib/liveTranslate';
+import { protectPlaceholders, restorePlaceholders } from '../lib/translationPlaceholders';
 
 const LANGUAGE_STORAGE_KEY = '@MyApp:language';
 const DYNAMIC_LOCALE_PREFIX = '@MyApp:dynamicLocale:';
@@ -58,9 +59,12 @@ export function LanguageProvider({ children }) {
   const [dynamicDictionaries, setDynamicDictionaries] = useState({});
   const [isTranslatingUI, setIsTranslatingUI] = useState(false);
   const [isLanguageLoaded, setIsLanguageLoaded] = useState(false);
+  const activeLanguageRef = useRef(DEFAULT_LANGUAGE);
+  const requestSeqRef = useRef(0);
 
-  const ensureDynamicDictionary = useCallback(async (langCode) => {
+  const ensureDynamicDictionary = useCallback(async (langCode, reqId) => {
     if (DICTIONARIES[langCode]) return;
+    const currentReqId = reqId ?? ++requestSeqRef.current;
 
     const storageKey = `${DYNAMIC_LOCALE_PREFIX}${langCode}`;
     try {
@@ -68,6 +72,9 @@ export function LanguageProvider({ children }) {
       if (cachedRaw) {
         const parsed = JSON.parse(cachedRaw);
         if (parsed && typeof parsed === 'object') {
+          if (requestSeqRef.current !== currentReqId || activeLanguageRef.current !== langCode) {
+            return;
+          }
           setDynamicDictionaries((prev) => ({ ...prev, [langCode]: parsed }));
           return;
         }
@@ -76,37 +83,58 @@ export function LanguageProvider({ children }) {
       // Continue to network batch translation
     }
 
+    if (requestSeqRef.current !== currentReqId || activeLanguageRef.current !== langCode) {
+      return;
+    }
+
     setIsTranslatingUI(true);
     try {
       const baseDict = DICTIONARIES.en || DICTIONARIES[DEFAULT_LANGUAGE];
       const leaves = flattenLeaves(baseDict);
-      const sourceTexts = leaves.map(([, val]) => val);
-      const translatedTexts = await translateBatch(sourceTexts, langCode);
+      const protectedLeaves = leaves.map(([, val]) => protectPlaceholders(val));
+      const maskedTexts = protectedLeaves.map((entry) => entry.masked);
+      const { translations, ok } = await translateBatchDetailed(maskedTexts, langCode);
 
-      const translatedPairs = leaves.map(([key], idx) => [
+      if (requestSeqRef.current !== currentReqId || activeLanguageRef.current !== langCode) {
+        return;
+      }
+
+      const translatedPairs = leaves.map(([key, origVal], idx) => [
         key,
-        translatedTexts[idx] || leaves[idx][1],
+        restorePlaceholders(translations[idx], protectedLeaves[idx].tokens, origVal),
       ]);
       const builtDict = unflattenLeaves(translatedPairs);
       setDynamicDictionaries((prev) => ({ ...prev, [langCode]: builtDict }));
-      try {
-        await AsyncStorage.setItem(storageKey, JSON.stringify(builtDict));
-      } catch {
-        // Ignore storage write errors
+
+      // Persist only when upstream translation actually succeeded (avoid poisoning cache with fallback)
+      if (ok) {
+        try {
+          await AsyncStorage.setItem(storageKey, JSON.stringify(builtDict));
+        } catch {
+          // Ignore storage write errors
+        }
       }
     } finally {
-      setIsTranslatingUI(false);
+      if (requestSeqRef.current === currentReqId) {
+        setIsTranslatingUI(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     const loadStoredLanguage = async () => {
+      const reqId = ++requestSeqRef.current;
       try {
         const storedLanguage = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
-        if (storedLanguage && isSupportedLanguage(storedLanguage)) {
+        if (
+          storedLanguage &&
+          isSupportedLanguage(storedLanguage) &&
+          requestSeqRef.current === reqId
+        ) {
+          activeLanguageRef.current = storedLanguage;
           setLanguageState(storedLanguage);
           if (!DICTIONARIES[storedLanguage]) {
-            ensureDynamicDictionary(storedLanguage);
+            ensureDynamicDictionary(storedLanguage, reqId);
           }
         }
       } catch (error) {
@@ -121,14 +149,19 @@ export function LanguageProvider({ children }) {
   const setLanguage = useCallback(
     async (langCode) => {
       if (!isSupportedLanguage(langCode)) return;
+      const reqId = ++requestSeqRef.current;
+      activeLanguageRef.current = langCode;
       setLanguageState(langCode);
       try {
         await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, langCode);
       } catch (error) {
         console.warn('Error saving language preference:', error);
       }
+      if (requestSeqRef.current !== reqId) return;
       if (!DICTIONARIES[langCode]) {
-        ensureDynamicDictionary(langCode);
+        await ensureDynamicDictionary(langCode, reqId);
+      } else {
+        setIsTranslatingUI(false);
       }
     },
     [ensureDynamicDictionary]
@@ -173,14 +206,17 @@ export function LanguageProvider({ children }) {
     [language, dynamicDictionaries]
   );
 
-  const contextValue = {
-    language,
-    setLanguage,
-    t,
-    isLanguageLoaded,
-    isTranslatingUI,
-    availableLanguages: AVAILABLE_LANGUAGES,
-  };
+  const contextValue = useMemo(
+    () => ({
+      language,
+      setLanguage,
+      t,
+      isLanguageLoaded,
+      isTranslatingUI,
+      availableLanguages: AVAILABLE_LANGUAGES,
+    }),
+    [language, setLanguage, t, isLanguageLoaded, isTranslatingUI]
+  );
 
   if (!isLanguageLoaded) {
     return null;

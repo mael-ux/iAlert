@@ -22,20 +22,28 @@ import {
 import { useTheme } from "../ThemeContext"; // Import theme context
 import { useLanguage } from "../LanguageContext"; // Import language context
 
-const WELCOME_TEXT =
-  "👋 Hi! Ask me about weather or disaster risk anywhere in the world.";
-
 export default function ChatBot() {
   const { theme } = useTheme(); // Use the theme hook
   const { t } = useLanguage(); // Use the language hook
+  const welcomeMessage = t('chat.welcomeMessage');
 
-  const [messages, setMessages] = useState([{ from: "bot", text: t('chat.welcomeMessage') }]);
+  const [messages, setMessages] = useState([{ from: "bot", text: welcomeMessage, isWelcome: true }]);
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [failedMessage, setFailedMessage] = useState(null);
 
   const scrollRef = useRef();
+
+  // Keep the initial welcome bubble synced when language changes before user sends a message
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0]?.isWelcome && prev[0].text !== welcomeMessage) {
+        return [{ ...prev[0], text: welcomeMessage }];
+      }
+      return prev;
+    });
+  }, [welcomeMessage]);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -139,7 +147,7 @@ export default function ChatBot() {
       <SafeAreaWrapper style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={styles.disabledContainer}>
           <Text style={[styles.disabledText, { color: theme.text }]}>
-            💬 The new chat experience is under maintenance. Please check back soon.
+            {t('chat.maintenanceMessage')}
           </Text>
         </View>
       </SafeAreaWrapper>

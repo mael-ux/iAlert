@@ -1,15 +1,17 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Alert, Modal, Pressable } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Modal, Pressable } from 'react-native';
 import { useAuth, useUser } from '@clerk/clerk-expo';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router'; 
 import { useTheme } from '../ThemeContext';
 import { useLanguage } from '../LanguageContext';
+import { resolveEffectiveUser } from '../../lib/e2eAuth';
+import { showAlert } from '../../lib/platformAlert';
 
 export default function UserScreen() {
   const { signOut, isSignedIn } = useAuth();
   const { user: clerkUser } = useUser();
-  const user = clerkUser || (typeof window !== "undefined" && window.__E2E_BYPASS_AUTH__ ? { firstName: "Test", lastName: "User", primaryEmailAddress: { emailAddress: "tester@ialert.org" } } : null);
+  const user = resolveEffectiveUser(clerkUser);
   const { theme } = useTheme();
   const { language, setLanguage, t, availableLanguages } = useLanguage();
   const router = useRouter(); 
@@ -28,7 +30,7 @@ export default function UserScreen() {
   };
 
   const handleDeleteAccount = () => {
-    Alert.alert(
+    showAlert(
       t('user.deleteAccount'),
       t('user.deleteWarning'),
       [
@@ -38,11 +40,15 @@ export default function UserScreen() {
           style: "destructive",
           onPress: async () => {
             try {
+              if (typeof user?.delete !== "function") {
+                showAlert(t('common.error'), t('common.error'));
+                return;
+              }
               await user.delete();
               router.replace("/sign-in");
             } catch (err) {
               console.error("Error deleting account:", err);
-              Alert.alert(
+              showAlert(
                 t('common.error'),
                 t('common.error')
               );

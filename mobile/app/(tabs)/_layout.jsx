@@ -4,13 +4,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../ThemeContext"; // Import Theme Context
 import { useLanguage } from "../LanguageContext"; // Import Language Context
 import { View, ActivityIndicator } from "react-native";
+import { isE2EBypassActive } from "../../lib/e2eAuth";
 
 export default function TabsLayout() {
   const { isSignedIn, isLoaded } = useAuth();
   const { theme } = useTheme(); // Use Theme Hook
   const { t } = useLanguage(); // Use Language Hook
- 
-  if (!isLoaded) {
+  const isE2EBypass = isE2EBypassActive();
+
+  if (!isLoaded && !isE2EBypass) {
     return (
       <View 
         style={{ 
@@ -26,7 +28,6 @@ export default function TabsLayout() {
   }
 
   // If not signed in, go to auth (unless E2E test bypass is explicitly active)
-  const isE2EBypass = typeof window !== "undefined" && Boolean(window.__E2E_BYPASS_AUTH__);
   if (!isSignedIn && !isE2EBypass) return <Redirect href="/(auth)/sign-in" />;
 
   return (

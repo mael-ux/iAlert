@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
 
-import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert, ScrollView, Image, Modal } from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, ScrollView, Image, Modal, Platform } from 'react-native';
 
 import { useUser } from '@clerk/clerk-expo';
 
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 
 import { useTheme } from './ThemeContext';
 import { useLanguage } from './LanguageContext';
 import * as FileSystem from 'expo-file-system/legacy';
+import { isE2EBypassActive, resolveEffectiveUser } from '../lib/e2eAuth';
+import { showAlert } from '../lib/platformAlert';
 
 
 // 1. URLs de las imágenes predefinidas por el desarrollador
@@ -104,7 +107,9 @@ const AvatarSelectionModal = ({ isVisible, onClose, onSelectAvatar, theme, t }) 
 
 export default function EditUsuarioScreen() {
 
-    const { user, isLoaded } = useUser();
+    const { user: clerkUser, isLoaded } = useUser();
+    const user = resolveEffectiveUser(clerkUser);
+    const isBypass = isE2EBypassActive();
 
     const router = useRouter();
 
@@ -121,7 +126,7 @@ export default function EditUsuarioScreen() {
 
     const [password, setPassword] = useState('');
 
-    const [tempProfileImageUri, setTempProfileImageUri] = useState(user?.imageUrl);
+    const [tempProfileImageUri, setTempProfileImageUri] = useState(user?.imageUrl || '');
 
     // NUEVO ESTADO: controla la visibilidad del modal
 
@@ -131,7 +136,7 @@ export default function EditUsuarioScreen() {
 
     useEffect(() => {
 
-        if (isLoaded && user) {
+        if ((isLoaded || isBypass) && user) {
 
             setFirstName(user.firstName || '');
 
@@ -139,46 +144,70 @@ export default function EditUsuarioScreen() {
 
             setEmail(user.primaryEmailAddress?.emailAddress || '');
 
-            setTempProfileImageUri(user.imageUrl);
+            setTempProfileImageUri(user.imageUrl || '');
 
         }
 
-    }, [isLoaded, user]);
+    }, [isLoaded, isBypass, user]);
 
 
 
     // --- NUEVA FUNCIÓN PARA CAMBIAR FOTO DE PERFIL DESDE PRESETS ---
     const handlePresetPhotoChange = async (uri) => {
-        setIsSelectionModalVisible(false); // Cierra el modal primero
+        setIsSelectionModalVisible(false); // Close modal first
         if (!user) return;
 
-        // Muestra la imagen seleccionada temporalmente
+        // Show selected image immediately
         setTempProfileImageUri(uri);
 
         try {
-            // 1. Obtener extensión y tipo MIME
-            const fileExtension = uri.split('.').pop().split('?')[0] || 'png';
-            const mimeType = `image/${fileExtension === 'jpg' ? 'jpeg' : fileExtension}`;
+            let dataUrl;
 
-            // 2. Descargar la imagen al caché del dispositivo
-            const localPath = FileSystem.cacheDirectory + `preset_avatar.${fileExtension}`;
-            const downloadResult = await FileSystem.downloadAsync(uri, localPath);
+            if (Platform.OS === 'web') {
+                try {
+                    const response = await fetch(uri);
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    const blob = await response.blob();
+                    dataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onloadend = () => resolve(String(reader.result));
+                        reader.onerror = () => reject(new Error('Failed to read image blob'));
+                        reader.readAsDataURL(blob);
+                    });
+                } catch (fetchErr) {
+                    console.warn('Web avatar fetch/read failed (possibly CORS), falling back to URL:', fetchErr);
+                    dataUrl = uri;
+                }
+            } else {
+                // 1. Get extension and MIME type
+                const fileExtension = uri.split('.').pop().split('?')[0] || 'png';
+                const mimeType = `image/${fileExtension === 'jpg' ? 'jpeg' : fileExtension}`;
 
-            // 3. Leer el archivo descargado como base64
-            const base64 = await FileSystem.readAsStringAsync(downloadResult.uri, {
-                encoding: FileSystem.EncodingType.Base64,
-            });
+                // 2. Download image to device cache
+                const localPath = FileSystem.cacheDirectory + `preset_avatar.${fileExtension}`;
+                const downloadResult = await FileSystem.downloadAsync(uri, localPath);
 
-            // 4. Construir data URL y enviarla a Clerk
-            const dataUrl = `data:${mimeType};base64,${base64}`;
-            await user.setProfileImage({ file: dataUrl });
+                // 3. Read downloaded file as base64
+                const base64 = await FileSystem.readAsStringAsync(downloadResult.uri, {
+                    encoding: FileSystem.EncodingType.Base64,
+                });
 
-            Alert.alert(t('editProfile.photoUpdatedTitle'), t('editProfile.photoUpdatedMsg'));
+                // 4. Build data URL
+                dataUrl = `data:${mimeType};base64,${base64}`;
+            }
+
+            if (typeof user.setProfileImage === 'function') {
+                await user.setProfileImage({ file: dataUrl });
+            }
+
+            showAlert(t('editProfile.photoUpdatedTitle'), t('editProfile.photoUpdatedMsg'));
         } catch (err) {
-            console.error('Error subiendo foto de perfil:', err);
-            Alert.alert(t('common.error'), t('editProfile.photoErrorMsg'));
-            // Si falla la subida, revertir a la URL anterior de Clerk
-            setTempProfileImageUri(user.imageUrl);
+            console.error('Error uploading profile photo:', err);
+            showAlert(t('common.error'), t('editProfile.photoErrorMsg'));
+            // Revert to previous Clerk image URL on failure
+            setTempProfileImageUri(user.imageUrl || '');
         }
     };
 
@@ -194,17 +223,19 @@ export default function EditUsuarioScreen() {
 
         try {
 
-            await user.update({
+            if (typeof user.update === 'function') {
+                await user.update({
 
-                firstName: firstName || undefined,
+                    firstName: firstName || undefined,
 
-                lastName: lastName || undefined,
+                    lastName: lastName || undefined,
 
-            });
+                });
+            }
 
 
 
-            Alert.alert(t('editProfile.updatedTitle'), t('editProfile.updatedMsg'));
+            showAlert(t('editProfile.updatedTitle'), t('editProfile.updatedMsg'));
 
             router.back();
 
@@ -212,7 +243,7 @@ export default function EditUsuarioScreen() {
 
             console.error('Error actualizando usuario', err);
 
-            Alert.alert(t('common.error'), err.errors?.[0]?.message || t('editProfile.updateErrorMsg'));
+            showAlert(t('common.error'), err.errors?.[0]?.message || t('editProfile.updateErrorMsg'));
 
         }
 
@@ -220,7 +251,7 @@ export default function EditUsuarioScreen() {
 
 
 
-    if (!isLoaded) {
+    if (!isLoaded && !isBypass) {
 
         return null;
 
@@ -242,13 +273,19 @@ export default function EditUsuarioScreen() {
 
                 <View style={styles.profileContainer}>
 
-                    <Image
+                    {tempProfileImageUri ? (
+                        <Image
 
-                        source={{ uri: tempProfileImageUri }}
+                            source={{ uri: tempProfileImageUri }}
 
-                        style={styles.profileImage}
+                            style={styles.profileImage}
 
-                    />
+                        />
+                    ) : (
+                        <View style={[styles.profileImage, styles.profileImagePlaceholder, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                            <Ionicons name="person" size={48} color={theme.primary} />
+                        </View>
+                    )}
 
                     <TouchableOpacity
 
@@ -457,6 +494,14 @@ const styles = StyleSheet.create({
         borderColor: '#ccc',
 
         marginBottom: 10,
+
+    },
+
+    profileImagePlaceholder: {
+
+        justifyContent: 'center',
+
+        alignItems: 'center',
 
     },
 

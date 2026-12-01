@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, Image, ScrollView, StyleSheet, ActivityIndicator, Linking, TouchableOpacity, Alert } from "react-native";
+import { View, Text, Image, ScrollView, StyleSheet, ActivityIndicator, Linking, TouchableOpacity } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth, useUser } from "@clerk/clerk-expo";
 import { useTheme } from "../ThemeContext";
 import { useLanguage } from "../LanguageContext";
 import { API_URL } from "../../constants/api";
-import { CATEGORY_META, TIER_META, timeAgo } from "../../lib/incidentMeta";
+import { CATEGORY_META, getTierMeta, timeAgo, translateSeverity } from "../../lib/incidentMeta";
 import { getCoordsQuiet } from "../../lib/location";
 import { translateEarthquakeTitle, translateDisasterCategory } from "../../lib/disasterTaxonomy";
+import { resolveEffectiveUser } from "../../lib/e2eAuth";
+import { showAlert } from "../../lib/platformAlert";
 import TranslatedText from "../components/TranslatedText";
 
 const STALE_HOURS = 6; // ask "still there?" when nobody confirmed for this long
@@ -19,7 +21,8 @@ export default function IncidentDetailScreen() {
   const { theme } = useTheme();
   const { t, language } = useLanguage();
   const { userId } = useAuth();
-  const { user } = useUser();
+  const { user: clerkUser } = useUser();
+  const user = resolveEffectiveUser(clerkUser);
   const uid = userId || user?.id;
 
   const [incident, setIncident] = useState(null);
@@ -43,7 +46,7 @@ export default function IncidentDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [id, uid]);
+  }, [id, uid, language]);
 
   useEffect(() => {
     load();
@@ -51,10 +54,10 @@ export default function IncidentDetailScreen() {
 
   const send = async (path, value) => {
     if (!uid) {
-      Alert.alert("Inicia sesión", "Necesitas una cuenta para votar o confirmar.");
+      showAlert(t('incident.signInTitle'), t('incident.signInVoteMsg'));
       return;
     }
-    setToast("Enviando…");
+    setToast(t('incident.sending'));
     try {
       const c = await getCoordsQuiet(); // nearby voters weigh more
       const res = await fetch(`${API_URL}/incidents/${id}/${path}`, {
@@ -64,11 +67,11 @@ export default function IncidentDetailScreen() {
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       await load();
-      setToast(path === "vote" ? "Voto registrado" : path === "still-there" ? "Gracias por confirmar" : "Aviso enviado");
+      setToast(path === "vote" ? t('incident.voteRecorded') : path === "still-there" ? t('incident.thanksConfirm') : t('incident.flagSent'));
       setTimeout(() => setToast(null), 2500);
     } catch (e) {
       setToast(null);
-      Alert.alert("No se pudo enviar", `${e.message}\n(${API_URL})`);
+      showAlert(t('incident.sendFailedTitle'), `${e.message}\n(${API_URL})`);
     }
   };
 
@@ -82,7 +85,7 @@ export default function IncidentDetailScreen() {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       await load();
     } catch (e) {
-      Alert.alert("Error", e.message);
+      showAlert(t('common.error'), e.message);
     }
   };
 
@@ -97,13 +100,14 @@ export default function IncidentDetailScreen() {
     return (
       <View style={[styles.centered, { backgroundColor: theme.background }]}>
         <Ionicons name="alert-circle-outline" size={40} color={theme.textLight} />
-        <Text style={{ color: theme.textLight, marginTop: 8 }}>{error || "Incidente no encontrado"}</Text>
+        <Text style={{ color: theme.textLight, marginTop: 8 }}>{error || t('incident.notFound')}</Text>
       </View>
     );
   }
 
   const meta = CATEGORY_META[incident.category] || { icon: "alert-circle", color: theme.primary, label: incident.category };
-  const tier = TIER_META[incident.trustTier] || TIER_META.unverified;
+  const tierMap = getTierMeta(t);
+  const tier = tierMap[incident.trustTier] || tierMap.unverified;
   const stale = Date.now() - new Date(incident.lastConfirmedAt || incident.startedAt).getTime() > STALE_HOURS * 3600 * 1000;
   const card = { backgroundColor: theme.card, borderColor: theme.border };
 
@@ -118,28 +122,29 @@ export default function IncidentDetailScreen() {
         <TranslatedText
           text={translateEarthquakeTitle(incident.title, language)}
           enabled={translateEarthquakeTitle(incident.title, language) === incident.title || (language !== 'es' && language !== 'en')}
+          sourceLang={incident.origin !== 'community' ? 'en' : undefined}
           style={[styles.title, { color: theme.text, flex: 1 }]}
         />
       </View>
       <Text style={[styles.meta, { color: theme.textLight }]}>
-        {translateDisasterCategory(incident.category, language)} · {incident.severity} · {timeAgo(incident.startedAt)}
+        {translateDisasterCategory(incident.category, language)} · {translateSeverity(incident.severity, t)} · {timeAgo(incident.startedAt, t)}
       </Text>
 
       <View style={[styles.tierBox, { borderColor: tier.color }]}>
         <Ionicons name={tier.icon} size={18} color={tier.color} />
         <Text style={{ color: tier.color, fontWeight: "700" }}>{tier.label}</Text>
         <Text style={{ color: theme.textLight, marginLeft: "auto" }}>
-          {incident.sources.length} fuentes · {incident.reports.length} reportes
+          {incident.sources.length === 1 ? t('feed.sourceSingular', { count: 1 }) : t('feed.sourcePlural', { count: incident.sources.length })} · {incident.reports.length === 1 ? t('feed.reportSingular', { count: 1 }) : t('feed.reportPlural', { count: incident.reports.length })}
         </Text>
       </View>
 
       <View style={[styles.card, card, { borderColor: incident.promoted ? "#2e9e5b" : "#e0a100" }]}>
         <Text style={{ color: theme.text, fontWeight: "700" }}>
           {incident.status === "rejected"
-            ? "Rechazado por un administrador"
+            ? t('incident.rejectedByAdmin')
             : incident.promoted
-            ? "En el globo: los usuarios cercanos reciben alertas"
-            : `En revisión: ${Math.max(incident.trustScore || 0, 0)}/${incident.promoteAt || 10} puntos para llegar al globo`}
+            ? t('incident.promotedStatus')
+            : t('incident.underReviewProgress', { score: Math.max(incident.trustScore || 0, 0), target: incident.promoteAt || 10 })}
         </Text>
         {!incident.promoted && incident.status !== "rejected" && (
           <>
@@ -147,7 +152,7 @@ export default function IncidentDetailScreen() {
               <View style={{ height: 6, borderRadius: 3, backgroundColor: "#e0a100", width: `${Math.min(100, Math.max(0, ((incident.trustScore || 0) / (incident.promoteAt || 10)) * 100))}%` }} />
             </View>
             <Text style={{ color: theme.textLight, fontSize: 12, marginTop: 6 }}>
-              Suben los puntos con reportes y votos de personas cercanas con buen historial, y pueden bajar si la comunidad lo niega.
+              {t('incident.underReviewHint')}
             </Text>
           </>
         )}
@@ -156,13 +161,13 @@ export default function IncidentDetailScreen() {
       {incident.isAdmin && (
         <View style={[styles.row, { marginTop: 10 }]}>
           <TouchableOpacity style={[styles.btn, { backgroundColor: "#2e9e5b" }]} onPress={() => adminReview("approve")}>
-            <Text style={styles.btnText}>Admin: aprobar</Text>
+            <Text style={styles.btnText}>{t('incident.adminApprove')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.btn, { backgroundColor: "#c0392b" }]} onPress={() => adminReview("reject")}>
-            <Text style={styles.btnText}>Admin: rechazar</Text>
+            <Text style={styles.btnText}>{t('incident.adminReject')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.btn, { backgroundColor: "#777" }]} onPress={() => adminReview("clear")}>
-            <Text style={styles.btnText}>Quitar</Text>
+            <Text style={styles.btnText}>{t('incident.adminClear')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -192,7 +197,7 @@ export default function IncidentDetailScreen() {
         </TouchableOpacity>
         <TouchableOpacity style={[styles.voteBtn, card, incident.myVotes?.still_there === 1 && styles.voteOn]} onPress={() => send("still-there", 1)}>
           <Ionicons name={incident.myVotes?.still_there === 1 ? "checkmark-circle" : "checkmark-circle-outline"} size={18} color={theme.text} />
-          <Text style={{ color: theme.text }}>{language === 'es' ? 'Confirmar' : 'Confirm'}</Text>
+          <Text style={{ color: theme.text }}>{t('incident.confirmAction')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -204,7 +209,7 @@ export default function IncidentDetailScreen() {
           }
         >
           <Ionicons name="megaphone-outline" size={18} color="#fff" />
-          <Text style={styles.btnText}>{language === 'es' ? 'Añadir mi reporte a este incidente' : 'Add my report to this incident'}</Text>
+          <Text style={styles.btnText}>{t('incident.addMyReport')}</Text>
         </TouchableOpacity>
       )}
 
@@ -225,7 +230,7 @@ export default function IncidentDetailScreen() {
                 enabled={language !== 'es' && language !== 'en'}
                 style={{ color: theme.text, marginTop: 4 }}
               />
-              <Text style={{ color: theme.textLight, fontSize: 12, marginTop: 6 }}>Fuente: {r.sourceOrg}</Text>
+              <Text style={{ color: theme.textLight, fontSize: 12, marginTop: 6 }}>{t('incident.sourceOrgLabel', { org: r.sourceOrg })}</Text>
             </View>
           ))}
         </>
@@ -233,11 +238,11 @@ export default function IncidentDetailScreen() {
 
       <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('incident.sourceOfficial')} ({incident.sources.length})</Text>
       {incident.sources.length === 0 ? (
-        <Text style={{ color: theme.textLight }}>Aún sin fuentes oficiales.</Text>
+        <Text style={{ color: theme.textLight }}>{t('incident.noOfficialSources')}</Text>
       ) : (
         incident.sources.map((s) => (
           <TouchableOpacity key={s.id} style={[styles.card, card]} onPress={() => s.url && Linking.openURL(s.url)}>
-            <View style={styles.kindTag}><Text style={styles.kindTagText}>FUENTE OFICIAL</Text></View>
+            <View style={styles.kindTag}><Text style={styles.kindTagText}>{t('incident.officialSourceBadge')}</Text></View>
             <Text style={[styles.cardTitle, { color: theme.text }]}>{s.sourceName}</Text>
             {s.url && <Text style={{ color: theme.primary, fontSize: 12 }}>{s.url}</Text>}
           </TouchableOpacity>
@@ -246,17 +251,17 @@ export default function IncidentDetailScreen() {
 
       <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('incident.sourceCommunity')} ({incident.reports.length})</Text>
       {incident.reports.length === 0 ? (
-        <Text style={{ color: theme.textLight }}>Aún sin reportes.</Text>
+        <Text style={{ color: theme.textLight }}>{t('incident.noCommunityReports')}</Text>
       ) : (
         incident.reports.map((r) => (
           <View key={r.id} style={[styles.card, card]}>
             <View style={{ flexDirection: "row", gap: 6, marginBottom: 6 }}>
-              <View style={[styles.kindTag, { backgroundColor: "#4285f422" }]}><Text style={[styles.kindTagText, { color: "#4285f4" }]}>REPORTE CIUDADANO</Text></View>
-              {r.trustedAuthor && <View style={[styles.kindTag, { backgroundColor: "#2e9e5b22" }]}><Text style={[styles.kindTagText, { color: "#2e9e5b" }]}>HISTORIAL CONFIABLE</Text></View>}
-              {r.mine && <View style={[styles.kindTag, { backgroundColor: "#8882" }]}><Text style={[styles.kindTagText, { color: theme.textLight }]}>TÚ</Text></View>}
+              <View style={[styles.kindTag, { backgroundColor: "#4285f422" }]}><Text style={[styles.kindTagText, { color: "#4285f4" }]}>{t('incident.citizenReportBadge')}</Text></View>
+              {r.trustedAuthor && <View style={[styles.kindTag, { backgroundColor: "#2e9e5b22" }]}><Text style={[styles.kindTagText, { color: "#2e9e5b" }]}>{t('incident.trustedHistoryBadge')}</Text></View>}
+              {r.mine && <View style={[styles.kindTag, { backgroundColor: "#8882" }]}><Text style={[styles.kindTagText, { color: theme.textLight }]}>{t('incident.youBadge')}</Text></View>}
             </View>
             <TranslatedText
-              text={r.description || (language === 'es' ? "(sin descripción)" : "(no description)")}
+              text={r.description || t('incident.noDescription')}
               enabled={Boolean(r.description)}
               style={{ color: theme.text }}
             />
@@ -264,11 +269,13 @@ export default function IncidentDetailScreen() {
               <View key={i} style={{ marginTop: 8 }}>
                 <Image source={{ uri: m.url }} style={{ width: "100%", height: 180, borderRadius: 10 }} />
                 <Text style={{ color: theme.textLight, fontSize: 11, marginTop: 2 }}>
-                  {m.source === "camera" ? "Tomada en la app" : "Subida de galería"}
+                  {m.source === "camera" ? t('incident.photoFromCamera') : t('incident.photoFromGallery')}
                 </Text>
               </View>
             ))}
-            <Text style={{ color: theme.textLight, fontSize: 12, marginTop: 4 }}>{timeAgo(r.createdAt)}{r.distanceKm != null ? ` · a ${Math.round(r.distanceKm)} km del incidente` : ""}</Text>
+            <Text style={{ color: theme.textLight, fontSize: 12, marginTop: 4 }}>
+              {timeAgo(r.createdAt, t)}{r.distanceKm != null ? ` · ${t('incident.distanceFromIncident', { distance: Math.round(r.distanceKm) })}` : ""}
+            </Text>
           </View>
         ))
       )}
@@ -276,7 +283,7 @@ export default function IncidentDetailScreen() {
       {incident.reports.length > 0 && incident.sources.length > 0 && (
         <TouchableOpacity onPress={() => send("wrong-merge", 1)} style={{ marginTop: 16 }}>
           <Text style={{ color: theme.textLight, textDecorationLine: "underline" }}>
-            ¿Estos reportes no pertenecen aquí? Avisar ({incident.mergeFlags || 0})
+            {t('incident.wrongMergePrompt', { count: incident.mergeFlags || 0 })}
           </Text>
         </TouchableOpacity>
       )}

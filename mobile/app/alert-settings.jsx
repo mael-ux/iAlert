@@ -8,7 +8,6 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Vibration,
   Platform,
   Linking
@@ -23,6 +22,9 @@ import { useTheme } from './ThemeContext';
 import { useLanguage } from './LanguageContext';
 import { API_URL } from '../constants/api';
 import { translateDisasterCategory } from '../lib/disasterTaxonomy';
+import { translateSeverity } from '../lib/incidentMeta';
+import { resolveEffectiveUser } from '../lib/e2eAuth';
+import { showAlert } from '../lib/platformAlert';
 import * as Notifications from 'expo-notifications';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
@@ -85,7 +87,7 @@ const ALERT_SOUNDS = {
 };
 export default function AlertSettingsScreen() {
   const { user: clerkUser } = useUser();
-  const user = clerkUser || (typeof window !== "undefined" && window.__E2E_BYPASS_AUTH__ ? { id: "test-user-123" } : null);
+  const user = resolveEffectiveUser(clerkUser);
   const router = useRouter();
   const { theme } = useTheme();
   const { t, language } = useLanguage();
@@ -161,17 +163,17 @@ export default function AlertSettingsScreen() {
       );
 
       if (response.ok) {
-        Alert.alert(
-          'Éxito',
-          'Configuración guardada correctamente'
+        showAlert(
+          t('common.success'),
+          t('alerts.savedSuccess')
         );
       }
     } catch (error) {
       console.error('Error saving config:', error);
 
-      Alert.alert(
-        'Error',
-        'No se pudo guardar la configuración'
+      showAlert(
+        t('common.error'),
+        t('alerts.saveError')
       );
     } finally {
       setIsSaving(false);
@@ -218,7 +220,7 @@ export default function AlertSettingsScreen() {
     const soundFile = ALERT_SOUNDS[disasterType];
 
     if (!soundFile) {
-      throw new Error(`No hay sonido configurado para: ${disasterType}`);
+      throw new Error(t('alerts.noSoundConfigured', { type: disasterType }));
     }
 
     // Permitir reproducción incluso con el iPhone en modo silencio
@@ -254,9 +256,9 @@ export default function AlertSettingsScreen() {
       setIsAlarmPlaying(true);
     }
 
-    Alert.alert(
-      'Error de sonido',
-      `No se pudo reproducir el sonido de la alarma.\n\n${error.message}`
+    showAlert(
+      t('alerts.soundErrorTitle'),
+      t('alerts.soundErrorMsg', { error: error.message })
     );
   }
 };
@@ -295,16 +297,16 @@ export default function AlertSettingsScreen() {
           );
 
           if (!result?.granted) {
-            Alert.alert(
-              'Permiso Necesario',
-              'Necesitas activar el permiso de cámara para usar el flash.',
+            showAlert(
+              t('alerts.permissionNeededTitle'),
+              t('alerts.cameraFlashPermissionMsg'),
               [
                 {
-                  text: 'Cancelar',
+                  text: t('common.cancel'),
                   style: 'cancel'
                 },
                 {
-                  text: 'Configuración',
+                  text: t('alerts.openSettings'),
                   onPress: () => {
                     if (Platform.OS === 'ios') {
                       Linking.openURL('app-settings:');
@@ -336,7 +338,7 @@ export default function AlertSettingsScreen() {
       }
 
       // 2. Get location
-      let locationText = 'tu ubicación';
+      let locationText = t('alerts.yourLocation');
 
       try {
         const { status } =
@@ -346,16 +348,20 @@ export default function AlertSettingsScreen() {
           const location =
             await Location.getCurrentPositionAsync({});
 
-          const address =
-            await Location.reverseGeocodeAsync({
-              latitude: location.coords.latitude,
-              longitude: location.coords.longitude
-            });
+          try {
+            const address =
+              await Location.reverseGeocodeAsync({
+                latitude: location.coords.latitude,
+                longitude: location.coords.longitude
+              });
 
-          locationText =
-            address[0]?.city ||
-            address[0]?.region ||
-            'tu área';
+            locationText =
+              address[0]?.city ||
+              address[0]?.region ||
+              t('alerts.yourArea');
+          } catch (geoErr) {
+            console.log('Reverse geocode error:', geoErr);
+          }
         }
       } catch (e) {
         console.log('Location error:', e);
@@ -365,14 +371,14 @@ export default function AlertSettingsScreen() {
       const disasterType = config.selectedTypes[0];
 
       if (!disasterType) {
-        Alert.alert(
-          'Selecciona un desastre',
-          'Selecciona al menos un tipo de desastre para probar la alerta.'
+        showAlert(
+          t('alerts.selectDisasterTitle'),
+          t('alerts.selectDisasterMsg')
         );
         return;
       }
 
-      const disasterInfo = DISASTER_CATEGORIES[disasterType];
+      const disasterName = translateDisasterCategory(disasterType, language);
 
       // 4. Alarm Mode vs Single Notification
       if (config.alarmMode) {
@@ -387,9 +393,9 @@ export default function AlertSettingsScreen() {
           const disasterType = config.selectedTypes[0];
 
           if (!disasterType) {
-            Alert.alert(
-              'Selecciona un desastre',
-              'Selecciona al menos un tipo de desastre para probar su sonido.'
+            showAlert(
+              t('alerts.selectDisasterTitle'),
+              t('alerts.selectDisasterSoundMsg')
             );
             return;
           }
@@ -399,10 +405,8 @@ export default function AlertSettingsScreen() {
 
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: `🚨 ALERTA DE ${disasterInfo.name.toUpperCase()}`,
-            body:
-              `${disasterInfo.name} detectado cerca de ${locationText}.\n\n` +
-              '⚠️ Toma las medidas de seguridad correspondientes.',
+            title: t('alerts.alarmNotifTitle', { disaster: disasterName.toUpperCase() }),
+            body: t('alerts.alarmNotifBody', { disaster: disasterName, location: locationText }),
             sound: config.soundEnabled,
             priority:
               Notifications.AndroidNotificationPriority.MAX,
@@ -411,21 +415,21 @@ export default function AlertSettingsScreen() {
           trigger: null,
         });
 
-        Alert.alert(
-          '🚨 ALARMA ACTIVADA',
-          `La alarma está sonando.\n\n` +
-          `• Vibración: ${config.vibrateEnabled ? 'Sí' : 'No'}\n` +
-          `• Sonido: ${config.soundEnabled ? 'Sí' : 'No'} (${config.soundLevel}%)\n` +
-          `• Flash: ${
-            flashEnabled
-              ? 'Sí ✅'
+        showAlert(
+          t('alerts.alarmActiveTitle'),
+          t('alerts.alarmActiveBody', {
+            vibrate: config.vibrateEnabled ? t('common.yes') : t('common.no'),
+            sound: config.soundEnabled ? t('common.yes') : t('common.no'),
+            level: config.soundLevel,
+            flash: flashEnabled
+              ? t('alerts.flashYes')
               : config.flashEnabled
-                ? 'Activando...'
-                : 'No'
-          }`,
+                ? t('alerts.flashActivating')
+                : t('common.no'),
+          }),
           [
             {
-              text: 'DETENER ALARMA',
+              text: t('alerts.stopAlarm'),
               onPress: stopAlarm,
               style: 'destructive'
             }
@@ -444,9 +448,8 @@ export default function AlertSettingsScreen() {
 
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: `🚨 Alerta de ${disasterInfo.name}`,
-            body:
-              `Se ha detectado ${disasterInfo.name.toLowerCase()} cerca de ${locationText}.`,
+            title: t('alerts.singleNotifTitle', { disaster: disasterName }),
+            body: t('alerts.singleNotifBody', { disaster: disasterName.toLowerCase(), location: locationText }),
             sound: config.soundEnabled,
             priority:
               Notifications.AndroidNotificationPriority.HIGH,
@@ -454,9 +457,9 @@ export default function AlertSettingsScreen() {
           trigger: null,
         });
 
-        Alert.alert(
-          '✅ Alerta Enviada',
-          'Notificación de prueba enviada.'
+        showAlert(
+          t('alerts.testSentTitle'),
+          t('alerts.testSentBody')
         );
 
         if (flashEnabled) {
@@ -476,10 +479,9 @@ export default function AlertSettingsScreen() {
         error
       );
 
-      Alert.alert(
-        'Error',
-        'No se pudo enviar la alerta de prueba.\n\n' +
-          error.message
+      showAlert(
+        t('common.error'),
+        t('alerts.testErrorMsg', { error: error.message })
       );
     }
   };
@@ -540,7 +542,7 @@ export default function AlertSettingsScreen() {
               { color: theme.text }
             ]}
           >
-            {language === 'es' ? 'Tipos de Desastre' : 'Disaster Types'}
+            {t('alerts.disasterTypesTitle')}
           </Text>
 
           {Object.entries(
@@ -603,11 +605,7 @@ export default function AlertSettingsScreen() {
                 <Text
                   style={styles.severityText}
                 >
-                  {info.severity === 'high'
-                    ? 'Alta'
-                    : info.severity === 'medium'
-                      ? 'Media'
-                      : 'Baja'}
+                  {translateSeverity(info.severity, t)}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -622,7 +620,7 @@ export default function AlertSettingsScreen() {
               { color: theme.text }
             ]}
           >
-            Notificaciones
+            {t('alerts.notificationsSection')}
           </Text>
 
           {/* Alarm Mode */}
@@ -653,7 +651,7 @@ export default function AlertSettingsScreen() {
                     { color: theme.text }
                   ]}
                 >
-                  Modo Alarma
+                  {t('alerts.alarmModeLabel')}
                 </Text>
 
                 <Text
@@ -662,7 +660,7 @@ export default function AlertSettingsScreen() {
                     { color: theme.textLight }
                   ]}
                 >
-                  Sonido continuo hasta detener
+                  {t('alerts.alarmModeHint')}
                 </Text>
               </View>
             </View>
@@ -704,7 +702,7 @@ export default function AlertSettingsScreen() {
                   { color: theme.text }
                 ]}
               >
-                Vibración
+                {t('alerts.vibrationLabel')}
               </Text>
             </View>
 
@@ -745,7 +743,7 @@ export default function AlertSettingsScreen() {
                   { color: theme.text }
                 ]}
               >
-                Sonido
+                {t('alerts.soundLabel')}
               </Text>
             </View>
 
@@ -780,7 +778,7 @@ export default function AlertSettingsScreen() {
                   { color: theme.text }
                 ]}
               >
-                Volumen: {config.soundLevel}%
+                {t('alerts.volumeLabel', { level: config.soundLevel })}
               </Text>
 
               <Slider
@@ -833,7 +831,7 @@ export default function AlertSettingsScreen() {
                     { color: theme.text }
                   ]}
                 >
-                  Flash
+                  {t('alerts.flashLabel')}
                 </Text>
 
                 <Text
@@ -843,8 +841,8 @@ export default function AlertSettingsScreen() {
                   ]}
                 >
                   {flashEnabled
-                    ? '🔦 Activo'
-                    : 'Requiere permiso de cámara'}
+                    ? t('alerts.flashActive')
+                    : t('alerts.flashRequiresCamera')}
                 </Text>
               </View>
             </View>
@@ -873,7 +871,7 @@ export default function AlertSettingsScreen() {
               { color: theme.text }
             ]}
           >
-            Ubicaciones
+            {t('alerts.locationsSection')}
           </Text>
 
           {/* Current Location */}
@@ -898,7 +896,7 @@ export default function AlertSettingsScreen() {
                   { color: theme.text }
                 ]}
               >
-                Ubicación actual
+                {t('alerts.currentLocationLabel')}
               </Text>
             </View>
 
@@ -941,7 +939,7 @@ export default function AlertSettingsScreen() {
                   { color: theme.text }
                 ]}
               >
-                Solo zonas guardadas
+                {t('alerts.onlySavedZonesLabel')}
               </Text>
             </View>
 
@@ -985,7 +983,7 @@ export default function AlertSettingsScreen() {
             ]}
           >
             {isSaving
-              ? (language === 'es' ? 'Guardando...' : 'Saving...')
+              ? t('alerts.saving')
               : t('alerts.saveChanges')}
           </Text>
         </TouchableOpacity>
@@ -1017,8 +1015,8 @@ export default function AlertSettingsScreen() {
             ]}
           >
             {isAlarmPlaying
-              ? 'Alarma Activa...'
-              : 'Probar Alerta'}
+              ? t('alerts.alarmPlaying')
+              : t('alerts.testAlert')}
           </Text>
         </TouchableOpacity>
 
@@ -1047,7 +1045,7 @@ export default function AlertSettingsScreen() {
                 }
               ]}
             >
-              DETENER ALARMA
+              {t('alerts.stopAlarm')}
             </Text>
           </TouchableOpacity>
         )}
