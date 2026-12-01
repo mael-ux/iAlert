@@ -26,6 +26,7 @@ export const ENV = {
     process.env.KEEP_ALIVE !== undefined
       ? process.env.KEEP_ALIVE === "true"
       : process.env.NODE_ENV === "production",
+  NASA_API_KEY: process.env.NASA_API_KEY || "DEMO_KEY",
 };
 
 // Validation: Log warnings if critical env vars are missing
@@ -44,8 +45,6 @@ if (!ENV.CLERK_WEBHOOK_SECRET) {  // ← ADD THIS
 if (!ENV.API_URL) {
   console.error("⚠️  CRITICAL: API_URL is not set! Health checks will fail.");
 }
-
-NASA_API_KEY: process.env.NASA_API_KEY || "DEMO_KEY",
 
 console.log("✓ Environment configuration loaded");
 console.log(`  - NODE_ENV: ${ENV.NODE_ENV}`);

@@ -10,6 +10,7 @@ const COALESCE_DELAY_MS = 50;
 // In-memory LRU-like Map: key = `${targetLang}::${text}` -> translated string
 const memoryCache = new Map();
 let storageLoaded = false;
+let storageLoadPromise = null;
 let saveScheduled = null;
 
 // Coalesced queue per targetLang: Map<targetLang, { items: Map<text, Array<{resolve, reject}>>, timer }>
@@ -17,21 +18,29 @@ const pendingQueues = new Map();
 
 async function ensureStorageLoaded() {
   if (storageLoaded) return;
-  storageLoaded = true;
-  try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') {
-      for (const [k, v] of Object.entries(parsed)) {
-        if (typeof v === 'string' && !memoryCache.has(k)) {
-          memoryCache.set(k, v);
+  if (storageLoadPromise) return storageLoadPromise;
+
+  storageLoadPromise = (async () => {
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        for (const [k, v] of Object.entries(parsed)) {
+          if (typeof v === 'string' && !memoryCache.has(k)) {
+            memoryCache.set(k, v);
+          }
         }
       }
+    } catch {
+      // Storage unavailable: keep memory-only cache
+    } finally {
+      storageLoaded = true;
+      storageLoadPromise = null;
     }
-  } catch {
-    // Storage unavailable: keep memory-only cache
-  }
+  })();
+
+  return storageLoadPromise;
 }
 
 function schedulePersist() {
@@ -78,8 +87,10 @@ function setCachedTranslation(text, targetLang, translated) {
   schedulePersist();
 }
 
-async function postTranslateBatch(texts, targetLang) {
-  if (!texts || texts.length === 0) return [];
+async function postTranslateBatchDetailed(texts, targetLang) {
+  if (!texts || texts.length === 0) {
+    return { translations: [], chunkOkFlags: [], ok: false, provider: 'none' };
+  }
 
   const headers = {
     'Content-Type': 'application/json',
@@ -89,6 +100,10 @@ async function postTranslateBatch(texts, targetLang) {
   }
 
   const results = [];
+  const chunkOkFlags = [];
+  let allOk = true;
+  let lastProvider = 'none';
+
   for (let i = 0; i < texts.length; i += BATCH_CHUNK_SIZE) {
     const chunk = texts.slice(i, i + BATCH_CHUNK_SIZE);
     try {
@@ -102,24 +117,50 @@ async function postTranslateBatch(texts, targetLang) {
       });
       if (!resp.ok) {
         results.push(...chunk);
+        chunkOkFlags.push(...chunk.map(() => false));
+        allOk = false;
+        lastProvider = 'fallback';
         continue;
       }
       const data = await resp.json();
-      if (Array.isArray(data?.translations) && data.translations.length === chunk.length) {
+      const rawProvider = typeof data?.provider === 'string' ? data.provider.toLowerCase().trim() : '';
+      const isFallbackProvider = rawProvider === 'fallback' || rawProvider === 'none';
+
+      if (
+        Array.isArray(data?.translations) &&
+        data.translations.length === chunk.length &&
+        !isFallbackProvider
+      ) {
         results.push(...data.translations.map((t, idx) => (typeof t === 'string' && t.trim() ? t : chunk[idx])));
+        chunkOkFlags.push(...chunk.map(() => true));
+        lastProvider = rawProvider || 'remote';
       } else {
         results.push(...chunk);
+        chunkOkFlags.push(...chunk.map(() => false));
+        allOk = false;
+        lastProvider = rawProvider || 'fallback';
       }
     } catch {
       // Graceful fallback to original texts when offline or service unavailable
       results.push(...chunk);
+      chunkOkFlags.push(...chunk.map(() => false));
+      allOk = false;
+      lastProvider = 'fallback';
     }
   }
-  return results;
+
+  return {
+    translations: results,
+    chunkOkFlags,
+    ok: allOk,
+    provider: lastProvider,
+  };
 }
 
-export async function translateBatch(texts, targetLang = 'es') {
-  if (!Array.isArray(texts) || texts.length === 0) return [];
+export async function translateBatchDetailed(texts, targetLang = 'es') {
+  if (!Array.isArray(texts) || texts.length === 0) {
+    return { translations: [], ok: false, provider: 'none' };
+  }
   await ensureStorageLoaded();
 
   const lang = String(targetLang || 'es').toLowerCase().trim();
@@ -142,19 +183,35 @@ export async function translateBatch(texts, targetLang = 'es') {
     }
   }
 
-  if (missingTexts.length > 0) {
-    const translated = await postTranslateBatch(missingTexts, lang);
-    for (let j = 0; j < missingTexts.length; j += 1) {
-      const orig = missingTexts[j];
-      const tr = translated[j] ?? orig;
-      if (tr !== orig) {
-        setCachedTranslation(orig, lang, tr);
-      }
-      output[missingIndices[j]] = tr;
-    }
+  if (missingTexts.length === 0) {
+    const hasNonBlank = texts.some((item) => typeof item === 'string' && item.trim().length > 0);
+    return {
+      translations: output,
+      ok: hasNonBlank,
+      provider: hasNonBlank ? 'cache' : 'none',
+    };
   }
 
-  return output;
+  const batchResult = await postTranslateBatchDetailed(missingTexts, lang);
+  for (let j = 0; j < missingTexts.length; j += 1) {
+    const orig = missingTexts[j];
+    const tr = batchResult.translations[j] ?? orig;
+    if (batchResult.chunkOkFlags[j]) {
+      setCachedTranslation(orig, lang, tr);
+    }
+    output[missingIndices[j]] = tr;
+  }
+
+  return {
+    translations: output,
+    ok: batchResult.ok,
+    provider: batchResult.provider,
+  };
+}
+
+export async function translateBatch(texts, targetLang = 'es') {
+  const { translations } = await translateBatchDetailed(texts, targetLang);
+  return translations;
 }
 
 async function flushQueue(targetLang) {
@@ -213,5 +270,6 @@ export default {
   getCachedTranslation,
   translateText,
   translateBatch,
+  translateBatchDetailed,
   clearTranslationCache,
 };

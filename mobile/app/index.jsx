@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useLanguage } from './LanguageContext';
+import { isE2EBypassActive } from '../lib/e2eAuth';
 
 const { width, height } = Dimensions.get('window');
 
@@ -63,9 +64,18 @@ export default function HomeScreen() {
   const screenOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    if (isE2EBypassActive()) {
+      const timer = setTimeout(() => {
+        router.replace('/(tabs)');
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+
+    let cancelled = false;
     const runIntro = async () => {
       // Pequeña pausa inicial para dar sensación cinematográfica
       await wait(350);
+      if (cancelled) return;
 
       // 1. Las puertas comienzan a abrirse
       Animated.parallel([
@@ -104,6 +114,7 @@ export default function HomeScreen() {
 
       // 3. Dejamos respirar el logo
       await wait(2200);
+      if (cancelled) return;
 
       // 4. La "cámara" entra hacia el logo
       Animated.parallel([
@@ -125,11 +136,15 @@ export default function HomeScreen() {
 
       // 5. Entramos a la aplicación
       await wait(1050);
+      if (cancelled) return;
 
       router.replace('/(tabs)');
     };
 
     runIntro();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const leftDoorX = doorProgress.interpolate({

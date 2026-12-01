@@ -140,6 +140,7 @@ export default function NASAGalleryScreen() {
               <View style={styles.photoInfo}>
                 <TranslatedText
                   text={selectedPhoto.title}
+                  sourceLang="en"
                   style={[styles.modalTitle, { color: theme.text }]}
                 />
                 
@@ -156,6 +157,7 @@ export default function NASAGalleryScreen() {
                 {selectedPhoto.description && (
                   <TranslatedText
                     text={selectedPhoto.description}
+                    sourceLang="en"
                     style={[styles.photoDescription, { color: theme.text }]}
                   />
                 )}

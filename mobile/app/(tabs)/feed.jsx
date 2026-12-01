@@ -17,25 +17,23 @@ import { useTheme } from "../ThemeContext";
 import { useLanguage } from "../LanguageContext";
 import { API_URL } from "../../constants/api";
 import * as Location from "expo-location";
-import { CATEGORY_META, TIER_META, timeAgo } from "../../lib/incidentMeta";
+import { CATEGORY_META, getTierMeta, timeAgo, translateSeverity } from "../../lib/incidentMeta";
 import { translateDisasterCategory, translateEarthquakeTitle } from "../../lib/disasterTaxonomy";
+import { resolveEffectiveUser } from "../../lib/e2eAuth";
 import TranslatedText from "../components/TranslatedText";
-
-const TABS = [
-  { key: "near", label: "Cerca de mí", icon: "locate" },
-  { key: "zones", label: "Mis zonas", icon: "bookmark" },
-  { key: "all", label: "Todos", icon: "globe-outline" },
-];
 
 function IncidentCard({ incident, theme, onPress }) {
   const { t, language } = useLanguage();
   const categoryLabel = translateDisasterCategory(incident.category, language);
   const meta = CATEGORY_META[incident.category] || { icon: "alert-circle", color: theme.primary, label: incident.category };
-  const tier = TIER_META[incident.trustTier] || TIER_META.unverified;
+  const tierMap = getTierMeta(t);
+  const tier = tierMap[incident.trustTier] || tierMap.unverified;
   const community = incident.origin === "community";
-  const heading = community ? `${categoryLabel} ${language === 'es' ? 'reportado' : 'reported'}` : translateEarthquakeTitle(incident.title, language);
+  const heading = community ? t('feed.reportedCategory', { category: categoryLabel }) : translateEarthquakeTitle(incident.title, language);
   const snippet = incident.latestReport?.description || (community ? "" : categoryLabel);
   const shouldLiveTranslateTitle = !community && (heading === incident.title || (language !== 'es' && language !== 'en'));
+  const sourceCount = incident.sources?.length || 0;
+  const reportCount = incident.reportCount || 0;
   return (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
@@ -52,13 +50,14 @@ function IncidentCard({ incident, theme, onPress }) {
             <TranslatedText
               text={heading}
               enabled={shouldLiveTranslateTitle}
+              sourceLang={!community ? 'en' : undefined}
               style={[styles.cardTitle, { color: theme.text }]}
               numberOfLines={2}
             />
             <Text style={[styles.cardMeta, { color: theme.textLight }]}>
-              {timeAgo(incident.startedAt)}
-              {incident.distanceKm != null ? ` · a ${Math.round(incident.distanceKm)} km` : ""}
-              {incident.severity ? ` · ${incident.severity}` : ""}
+              {timeAgo(incident.startedAt, t)}
+              {incident.distanceKm != null ? ` · ${t('feed.distanceKm', { distance: Math.round(incident.distanceKm) })}` : ""}
+              {incident.severity ? ` · ${translateSeverity(incident.severity, t)}` : ""}
             </Text>
           </View>
           <View style={[styles.tierPill, { backgroundColor: tier.color + "22" }]}>
@@ -80,7 +79,9 @@ function IncidentCard({ incident, theme, onPress }) {
           )}
           {incident.origin === "community" && !incident.promoted && (
             <View style={[styles.tag, { backgroundColor: "#e0a10022" }]}>
-              <Text style={[styles.tagText, { color: "#e0a100" }]}>{language === 'es' ? 'En revisión' : 'Under review'} · {Math.max(incident.trustScore || 0, 0)}/10</Text>
+              <Text style={[styles.tagText, { color: "#e0a100" }]}>
+                {t('feed.underReviewScore', { score: Math.max(incident.trustScore || 0, 0) })}
+              </Text>
             </View>
           )}
           {incident.promoted && incident.origin === "community" && (
@@ -106,13 +107,13 @@ function IncidentCard({ incident, theme, onPress }) {
           <View style={styles.footerItem}>
             <Ionicons name="shield-checkmark-outline" size={14} color={theme.textLight} />
             <Text style={[styles.footerText, { color: theme.textLight }]}>
-              {incident.sources?.length || 0} fuente{incident.sources?.length === 1 ? "" : "s"}
+              {sourceCount === 1 ? t('feed.sourceSingular', { count: 1 }) : t('feed.sourcePlural', { count: sourceCount })}
             </Text>
           </View>
           <View style={styles.footerItem}>
             <Ionicons name="people-outline" size={14} color={theme.textLight} />
             <Text style={[styles.footerText, { color: theme.textLight }]}>
-              {incident.reportCount || 0} reporte{incident.reportCount === 1 ? "" : "s"}
+              {reportCount === 1 ? t('feed.reportSingular', { count: 1 }) : t('feed.reportPlural', { count: reportCount })}
             </Text>
           </View>
           <View style={styles.footerItem}>
@@ -130,7 +131,8 @@ export default function FeedScreen() {
   const { t, language } = useLanguage();
   const router = useRouter();
   const { userId } = useAuth();
-  const { user } = useUser();
+  const { user: clerkUser } = useUser();
+  const user = resolveEffectiveUser(clerkUser);
   const uid = userId || user?.id;
 
   const [incidents, setIncidents] = useState([]);
@@ -172,7 +174,12 @@ export default function FeedScreen() {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== "granted") return setLocDenied(true);
-        const last = await Location.getLastKnownPositionAsync();
+        let last = null;
+        try {
+          last = await Location.getLastKnownPositionAsync();
+        } catch (_) {
+          last = null;
+        }
         const cur = last || (await Location.getCurrentPositionAsync({}));
         setPos({ lat: cur.coords.latitude, lng: cur.coords.longitude });
         setTab((t) => (t === "all" ? "near" : t)); // default to nearby once we know where the user is
@@ -236,18 +243,18 @@ export default function FeedScreen() {
   const officialCount = incidents.filter((i) => i.origin === "official").length;
 
   const emptyText = place
-    ? `Sin incidentes activos cerca de ${place.name}`
+    ? t('feed.emptyNearPlace', { place: place.name })
     : tab === "near"
     ? locDenied
-      ? "Activa tu ubicación para ver incidentes cercanos."
+      ? t('feed.emptyLocDenied')
       : pos
-      ? "No hay incidentes cerca de ti. ¡Buena señal!"
-      : "Obteniendo tu ubicación…"
+      ? t('feed.emptyNearNone')
+      : t('feed.gettingLocation')
     : tab === "zones"
     ? uid
-      ? "No hay incidentes en tus zonas de interés (o aún no has guardado zonas)."
-      : "Inicia sesión para ver incidentes en tus zonas de interés."
-    : "No hay incidentes activos";
+      ? t('feed.emptyZones')
+      : t('feed.emptyZonesSignIn')
+    : t('feed.emptyAll');
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -311,25 +318,25 @@ export default function FeedScreen() {
       )}
       {place && (
         <Text style={{ color: theme.textLight, marginHorizontal: 16, marginBottom: 4 }}>
-          Mostrando incidentes a 300 km de {place.name}
+          {t('feed.showingWithinPlace', { place: place.name })}
         </Text>
       )}
 
       {oldBackend && (
         <View style={styles.warn}>
           <Text style={styles.warnText}>
-            El servidor ({API_URL}) tiene código antiguo: no envía confianza ni filtros. Despliega la rama feed o apunta EXPO_PUBLIC_API_URL a tu backend local.
+            {t('feed.oldBackendWarning', { url: API_URL })}
           </Text>
         </View>
       )}
       {loadError && (
         <View style={styles.warn}>
-          <Text style={styles.warnText}>No se pudo cargar ({loadError}) desde {API_URL}</Text>
+          <Text style={styles.warnText}>{t('feed.loadErrorBanner', { error: loadError, url: API_URL })}</Text>
         </View>
       )}
       {__DEV__ && (
         <Text style={{ color: theme.textLight, fontSize: 10, textAlign: "center" }}>
-          API: {API_URL} · {incidents.length} incidentes ({officialCount} oficiales)
+          {t('feed.devStats', { url: API_URL, total: incidents.length, official: officialCount })}
         </Text>
       )}
 

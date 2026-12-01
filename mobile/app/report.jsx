@@ -7,7 +7,6 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   Image,
   Platform,
 } from "react-native";
@@ -21,6 +20,8 @@ import { useLanguage } from "./LanguageContext";
 import { useRouter } from "expo-router";
 import { API_URL } from "../constants/api";
 import { translateDisasterCategory } from "../lib/disasterTaxonomy";
+import { resolveEffectiveUser } from "../lib/e2eAuth";
+import { showAlert } from "../lib/platformAlert";
 
 const CATEGORIES = [
   { id: "wildfires", name: "Wildfire", icon: "flame", color: "#ff4500" },
@@ -37,7 +38,8 @@ export default function ReportDisasterScreen() {
   const { theme } = useTheme();
   const { t, language } = useLanguage();
   const { userId } = useAuth();
-  const { user } = useUser();
+  const { user: clerkUser } = useUser();
+  const user = resolveEffectiveUser(clerkUser);
 
   const params = useLocalSearchParams();
   const targetIncidentId = params.incidentId ? String(params.incidentId) : null; // reporting on an existing incident
@@ -65,7 +67,7 @@ export default function ReportDisasterScreen() {
       setLocationError(null);
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        setLocationError("Permission to access location was denied");
+        setLocationError(t('report.locationDenied'));
         return;
       }
 
@@ -83,7 +85,7 @@ export default function ReportDisasterScreen() {
       }
     } catch (err) {
       console.warn("Error getting location:", err);
-      setLocationError("Could not detect GPS location automatically");
+      setLocationError(t('report.locationDetectError'));
     } finally {
       setLocationLoading(false);
     }
@@ -93,7 +95,7 @@ export default function ReportDisasterScreen() {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permission needed", "Permission to access photos is required.");
+        showAlert(t('report.permissionNeeded'), t('report.photosPermissionMsg'));
         return;
       }
 
@@ -116,7 +118,7 @@ export default function ReportDisasterScreen() {
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permission needed", "Permission to access the camera is required.");
+        showAlert(t('report.permissionNeeded'), t('report.cameraPermissionMsg'));
         return;
       }
 
@@ -144,13 +146,13 @@ export default function ReportDisasterScreen() {
     const lng = coords ? coords.longitude : parseFloat(manualLng);
 
     if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      Alert.alert("Invalid Location", "Please provide valid coordinates or tap 'Detect GPS'.");
+      showAlert(t('report.invalidLocationTitle'), t('report.invalidLocationMsg'));
       return;
     }
 
     const uid = userId || user?.id;
     if (!uid) {
-      Alert.alert("Inicia sesión", "Necesitas iniciar sesión para enviar un reporte.");
+      showAlert(t('report.signInTitle'), t('report.signInRequiredMsg'));
       return;
     }
 
@@ -165,7 +167,7 @@ export default function ReportDisasterScreen() {
         new Promise((resolve, reject) => {
           const fr = new FileReader();
           fr.onloadend = () => resolve(String(fr.result).split(",")[1]);
-          fr.onerror = () => reject(new Error("no se pudo leer la foto"));
+          fr.onerror = () => reject(new Error(t('report.photoReadError')));
           fr.readAsDataURL(blob);
         });
       for (const uri of photos) {
@@ -186,7 +188,7 @@ export default function ReportDisasterScreen() {
         }
       }
       if (failures.length) {
-        Alert.alert("Las fotos no se subieron", `El reporte se enviará sin fotos visibles para otros.\n\nMotivo: ${failures[0]}`);
+        showAlert(t('report.photoUploadFailedTitle'), t('report.photoUploadFailedMsg', { reason: failures[0] }));
       }
 
       const endpoint = `${API_URL}/reports`;
@@ -215,20 +217,20 @@ export default function ReportDisasterScreen() {
       const resData = await response.json();
       const isNew = resData.isNewIncident;
       const msg = isNew
-        ? "New disaster incident registered and broadcasted to emergency feed."
-        : "Report successfully linked to an existing active incident in your area.";
+        ? t('report.newIncidentSuccess')
+        : t('report.linkedIncidentSuccess');
 
       setSuccessMessage(msg);
       setDescription("");
       setPhotos([]);
 
       if (Platform.OS !== "web") {
-        Alert.alert("Report Submitted", msg);
+        showAlert(t('report.submittedTitle'), msg);
         
       }
     } catch (err) {
       console.error("Submit error:", err);
-      Alert.alert("Submission Failed", err.message || "Failed to submit report. Please retry.");
+      showAlert(t('report.submitFailedTitle'), err.message || t('report.reportError'));
     } finally {
       setSubmitting(false);
     }
@@ -246,12 +248,12 @@ export default function ReportDisasterScreen() {
       <View style={styles.header}>
         <Ionicons name="megaphone" size={32} color={theme.primary} />
         <Text style={[styles.headerTitle, { color: theme.text }]}>
-          {targetIncidentId ? (language === 'es' ? 'Agregar a este incidente' : 'Add to this incident') : t('report.screenTitle')}
+          {targetIncidentId ? t('report.addToIncidentTitle') : t('report.screenTitle')}
         </Text>
         <Text style={[styles.headerSubtitle, { color: theme.textLight }]}>
           {targetIncidentId && params.title
-            ? `${language === 'es' ? 'Tu observación se agregará a:' : 'Your observation will be added to:'} ${params.title}`
-            : (language === 'es' ? 'Comparte observaciones de campo con tu comunidad y servicios de emergencia.' : 'Share verified field observations with your community and emergency services.')}
+            ? t('report.addToIncidentSubtitle', { title: params.title })
+            : t('report.screenSubtitle')}
         </Text>
       </View>
 
@@ -299,14 +301,14 @@ export default function ReportDisasterScreen() {
       </View>
 
       {/* Location capture */}
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>2. Incident Location</Text>
+      <Text style={[styles.sectionTitle, { color: theme.text }]}>2. {t('report.incidentLocation')}</Text>
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <View style={styles.locationHeader}>
           <Ionicons name="location" size={20} color={theme.primary} />
           <Text style={[styles.cardTitle, { color: theme.text }]}>
             {coords
               ? `${coords.latitude.toFixed(4)}°, ${coords.longitude.toFixed(4)}°`
-              : (language === 'es' ? 'Ubicación sin fijar' : 'Location not pinned yet')}
+              : t('report.locationNotPinned')}
           </Text>
           <TouchableOpacity
             style={[styles.detectBtn, { backgroundColor: theme.primary }]}
@@ -316,7 +318,7 @@ export default function ReportDisasterScreen() {
             {locationLoading ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (
-              <Text style={styles.detectBtnText}>{language === 'es' ? 'Detectar GPS' : 'Detect GPS'}</Text>
+              <Text style={styles.detectBtnText}>{t('report.detectGps')}</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -328,7 +330,7 @@ export default function ReportDisasterScreen() {
         <View style={styles.coordsInputRow}>
           <TextInput
             style={[styles.coordInput, { color: theme.text, borderColor: theme.border }]}
-            placeholder="Latitude"
+            placeholder={t('report.latitudePlaceholder')}
             placeholderTextColor={theme.textLight}
             keyboardType="numeric"
             value={manualLat}
@@ -339,7 +341,7 @@ export default function ReportDisasterScreen() {
           />
           <TextInput
             style={[styles.coordInput, { color: theme.text, borderColor: theme.border }]}
-            placeholder="Longitude"
+            placeholder={t('report.longitudePlaceholder')}
             placeholderTextColor={theme.textLight}
             keyboardType="numeric"
             value={manualLng}
@@ -352,7 +354,7 @@ export default function ReportDisasterScreen() {
       </View>
 
       {/* Description */}
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>3. {language === 'es' ? 'Observaciones y Detalles' : 'Observations & Details'}</Text>
+      <Text style={[styles.sectionTitle, { color: theme.text }]}>3. {t('report.observationsDetails')}</Text>
       <TextInput
         style={[
           styles.textArea,

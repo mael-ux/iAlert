@@ -4,7 +4,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -18,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../ThemeContext'; // Import Theme Context
 import { useLanguage } from '../LanguageContext'; // Import Language Context
 import SafeAreaWrapper from '../components/safeAreaWrapper'; // Import SafeAreaWrapper
+import { showAlert } from '../../lib/platformAlert';
 
 export default function ForgotPassword() {
   const { signIn, setActive, isLoaded } = useSignIn();
@@ -34,7 +34,7 @@ export default function ForgotPassword() {
 
   const handleSendCode = async () => {
     if (!email) {
-      Alert.alert(t('common.error'), t('auth.enterEmailError'));
+      showAlert(t('common.error'), t('auth.enterEmailError'));
       return;
     }
     
@@ -47,9 +47,9 @@ export default function ForgotPassword() {
         identifier: email,
       });
       setStep(2);
-      Alert.alert(t('common.success'), t('auth.resetCodeSent'));
+      showAlert(t('common.success'), t('auth.resetCodeSent'));
     } catch (err) {
-      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.resetCodeFailed'));
+      showAlert(t('common.error'), err.errors?.[0]?.message || t('auth.resetCodeFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);
@@ -58,12 +58,12 @@ export default function ForgotPassword() {
 
   const handleResetPassword = async () => {
     if (!code || !newPassword) {
-      Alert.alert(t('common.error'), t('auth.fillAllFields'));
+      showAlert(t('common.error'), t('auth.fillAllFields'));
       return;
     }
 
     if (newPassword.length < 6) {
-      Alert.alert(t('common.error'), t('auth.passwordMinLength'));
+      showAlert(t('common.error'), t('auth.passwordMinLength'));
       return;
     }
 
@@ -79,11 +79,11 @@ export default function ForgotPassword() {
 
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId });
-        Alert.alert(t('common.success'), t('auth.passwordResetSuccess'));
+        showAlert(t('common.success'), t('auth.passwordResetSuccess'));
         router.replace('/');
       }
     } catch (err) {
-      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.passwordResetFailed'));
+      showAlert(t('common.error'), err.errors?.[0]?.message || t('auth.passwordResetFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);

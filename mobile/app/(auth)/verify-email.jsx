@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
   View,
   Text,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,6 +15,7 @@ import { COLORS } from "../../constants/colors"; // Kept for reference if needed
 import { useTheme } from "../ThemeContext"; // Import Theme Context
 import { useLanguage } from "../LanguageContext"; // Import Language Context
 import SafeAreaWrapper from "../components/safeAreaWrapper"; // Import SafeAreaWrapper
+import { showAlert } from "../../lib/platformAlert";
 
 const VerifyEmail = ({ email, onBack }) => {
   const { isLoaded, signUp, setActive } = useSignUp();
@@ -34,11 +34,11 @@ const VerifyEmail = ({ email, onBack }) => {
       if (signUpAttempt.status === "complete") {
         await setActive({ session: signUpAttempt.createdSessionId });
       } else {
-        Alert.alert(t('common.error'), t('auth.verificationFailed'));
+        showAlert(t('common.error'), t('auth.verificationFailed'));
         console.error(JSON.stringify(signUpAttempt, null, 2));
       }
     } catch (err) {
-      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.verificationFailed'));
+      showAlert(t('common.error'), err.errors?.[0]?.message || t('auth.verificationFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);

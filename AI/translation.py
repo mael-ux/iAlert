@@ -42,6 +42,7 @@ def _set_cached(text: str, target_lang: str, translated: str) -> None:
 
 class BaseTranslator:
     name: str = "base"
+    last_fallback: bool = False
 
     def translate_batch(
         self, texts: List[str], target_lang: str, source_lang: Optional[str] = None
@@ -54,6 +55,7 @@ class GeminiTranslator(BaseTranslator):
 
     def __init__(self):
         self._client = None
+        self.last_fallback = False
 
     def _get_client(self):
         if self._client is not None:
@@ -68,7 +70,7 @@ class GeminiTranslator(BaseTranslator):
     def translate_batch(
         self, texts: List[str], target_lang: str, source_lang: Optional[str] = None
     ) -> List[str]:
-        client = self._get_client()
+        self.last_fallback = False
         model_id = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 
         system_instruction = (
@@ -82,6 +84,7 @@ class GeminiTranslator(BaseTranslator):
         prompt = f"Texts to translate:\n{json.dumps(texts, ensure_ascii=False)}"
 
         try:
+            client = self._get_client()
             from google.genai import types
             response = client.models.generate_content(
                 model=model_id,
@@ -105,9 +108,11 @@ class GeminiTranslator(BaseTranslator):
             parsed = json.loads(raw)
             if isinstance(parsed, list) and len(parsed) == len(texts):
                 return [str(x) for x in parsed]
+            self.last_fallback = True
             return texts
-        except Exception as e:
+        except Exception:
             # Fallback gracefully to original texts on error
+            self.last_fallback = True
             return texts
 
 
@@ -116,10 +121,12 @@ class DeepLTranslator(BaseTranslator):
 
     def __init__(self):
         self.api_key = os.environ.get("DEEPL_API_KEY")
+        self.last_fallback = False
 
     def translate_batch(
         self, texts: List[str], target_lang: str, source_lang: Optional[str] = None
     ) -> List[str]:
+        self.last_fallback = False
         if not self.api_key:
             raise ValueError("DEEPL_API_KEY not configured")
         import httpx
@@ -179,16 +186,22 @@ def translate_strings(
     provider_name = "cache"
     if missing_texts:
         translator = get_active_translator()
-        provider_name = translator.name
         try:
             translated_batch = translator.translate_batch(
                 missing_texts, target_lang=target_lang, source_lang=source_lang
             )
-            for orig, translated, out_idx in zip(missing_texts, translated_batch, missing_indices):
-                _set_cached(orig, target_lang, translated)
-                results[out_idx] = translated
+            if getattr(translator, "last_fallback", False) or len(translated_batch) != len(missing_texts):
+                provider_name = "fallback"
+                for orig, out_idx in zip(missing_texts, missing_indices):
+                    results[out_idx] = orig
+            else:
+                provider_name = translator.name
+                for orig, translated, out_idx in zip(missing_texts, translated_batch, missing_indices):
+                    _set_cached(orig, target_lang, translated)
+                    results[out_idx] = translated
         except Exception:
             # Fallback to original text if upstream fails
+            provider_name = "fallback"
             for orig, out_idx in zip(missing_texts, missing_indices):
                 results[out_idx] = orig
 

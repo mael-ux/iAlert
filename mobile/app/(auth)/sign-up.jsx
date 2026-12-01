@@ -1,7 +1,6 @@
 import {
   View,
   Text,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -22,6 +21,7 @@ import VerifyEmail from "./verify-email";
 import { useTheme } from "../ThemeContext"; // Import Theme Context
 import { useLanguage } from "../LanguageContext"; // Import Language Context
 import SafeAreaWrapper from "../components/safeAreaWrapper"; // Import SafeAreaWrapper
+import { showAlert } from "../../lib/platformAlert";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -59,7 +59,7 @@ const SignUpScreen = () => {
       }
     } catch (err) {
       console.error("OAuth error", JSON.stringify(err, null, 2));
-      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.socialSignUpFailed'));
+      showAlert(t('common.error'), err.errors?.[0]?.message || t('auth.socialSignUpFailed'));
     }
   };
   // --- End of OAuth Setup ---
@@ -67,9 +67,9 @@ const SignUpScreen = () => {
   const handleSignUp = async () => {
     // This is the validation you asked about. It works!
     if (!firstName || !lastName || !email || !password) {
-      return Alert.alert(t('common.error'), t('auth.fillAllFields'));
+      return showAlert(t('common.error'), t('auth.fillAllFields'));
     }
-    if (password.length < 6) return Alert.alert(t('common.error'), t('auth.passwordMinLength'));
+    if (password.length < 6) return showAlert(t('common.error'), t('auth.passwordMinLength'));
 
     if (!isLoaded) return;
 
@@ -87,7 +87,7 @@ const SignUpScreen = () => {
       setPendingVerification(true);
 
     } catch (err) {
-      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.signUpFailed'));
+      showAlert(t('common.error'), err.errors?.[0]?.message || t('auth.signUpFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);
