@@ -35,19 +35,18 @@ This runs sequentially:
   - Tests live HTTP status across all public endpoints (`/`, `/api/health`, `/api/continents`, `/api/countries`, `/api/disasters/sources`, `/api/chat`, `/api/translate`).
 
 ### Frontend E2E Suite (Playwright)
-- **`e2e_test_ialert.py`** (15 automated browser checks against web target `http://localhost:8081`):
+- **`e2e_test_ialert.py`** (automated browser checks against web target `http://localhost:8081`):
   - **Initial State:** Validates default Spanish UI, settings titles, and bottom navigation tabs.
-  - **Interactive Modal:** Opens the multi-language selector modal, selects English, and verifies clean modal dismissal.
-  - **Hot-Reloading:** Verifies real-time translation of UI elements without reloading the page (tabs change to Weather, Home, Feed, Profile).
-  - **Multi-Screen Localizations:** Navigates across Feed, Alert Settings, and Zones screens verifying localized headers, categories, and placeholders.
+  - **Interactive Modal (8 Languages):** Opens the multi-language selector modal (`es`, `en`, `fr`, `pt`, `de`, `it`, `ja`, `zh`), selects English, and verifies clean modal dismissal.
+  - **Hot-Reloading & Multi-Screen Coverage:** Verifies real-time UI updates across Feed, Alert Settings, Zones, FAQ, and Auth (`/sign-in`).
+  - **Live Translation API (`POST /api/translate`):** Verifies selecting additional languages (e.g., French) triggers batch translation requests and dynamically updates the UI.
   - **Reversibility & Persistence:** Switches back to Spanish, validates instant reversion, and tests `AsyncStorage` persistence across browser hard reloads (`page.reload()`).
   - **Screenshots:** Automatically records proof captures for each step in `/tmp/e2e_*.png`.
 
 ### Data Integrity & Taxonomy Checks
-- **`mobile/locales/` (JSON Parity):**
-  - Validates 1:1 structural parity between `es.json` and `en.json` (178 keys, 0 missing, matching `{param}` interpolation tokens).
-- **`mobile/lib/disasterTaxonomy.js`:**
-  - Deterministic offline translations for NASA/GDACS hazard categories, USGS earthquake titles, and OpenWeather descriptions.
+- **`mobile/test_i18n.mjs`** (`node --test mobile/test_i18n.mjs`):
+  - Validates 1:1 structural parity between `es.json` and `en.json` (246 keys, 0 missing, matching `{param}` interpolation tokens).
+  - Validates deterministic offline translations in `mobile/lib/disasterTaxonomy.js` for NASA/GDACS hazard categories, USGS earthquake titles, and OpenWeather descriptions.
 
 ### Backend Tests
 - **`backend/test_incidents.js`**:

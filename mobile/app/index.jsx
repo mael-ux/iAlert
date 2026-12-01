@@ -11,6 +11,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useLanguage } from './LanguageContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -47,6 +48,7 @@ const STARS = [
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { t } = useLanguage();
 
   // Animación de las puertas
   const doorProgress = useRef(new Animated.Value(0)).current;
@@ -210,7 +212,7 @@ export default function HomeScreen() {
           <View style={styles.logoLine} />
 
           <Text style={styles.tagline}>
-            SISTEMA INTELIGENTE DE ALERTAS
+            {t('intro.tagline')}
           </Text>
         </Animated.View>
       </View>
@@ -257,7 +259,7 @@ export default function HomeScreen() {
           },
         ]}
       >
-        PREPARANDO SISTEMA...
+        {t('intro.preparing')}
       </Animated.Text>
     </Animated.View>
   );

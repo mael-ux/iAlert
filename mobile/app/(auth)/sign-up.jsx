@@ -20,6 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import VerifyEmail from "./verify-email";
 
 import { useTheme } from "../ThemeContext"; // Import Theme Context
+import { useLanguage } from "../LanguageContext"; // Import Language Context
 import SafeAreaWrapper from "../components/safeAreaWrapper"; // Import SafeAreaWrapper
 
 WebBrowser.maybeCompleteAuthSession();
@@ -27,6 +28,7 @@ WebBrowser.maybeCompleteAuthSession();
 const SignUpScreen = () => {
   const router = useRouter();
   const { theme } = useTheme(); // Use Theme Hook
+  const { t } = useLanguage();
   const { isLoaded, signUp } = useSignUp();
 
   const [firstName, setFirstName] = useState("");
@@ -57,7 +59,7 @@ const SignUpScreen = () => {
       }
     } catch (err) {
       console.error("OAuth error", JSON.stringify(err, null, 2));
-      Alert.alert("Error", err.errors?.[0]?.message || "Failed to sign up with social account");
+      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.socialSignUpFailed'));
     }
   };
   // --- End of OAuth Setup ---
@@ -65,9 +67,9 @@ const SignUpScreen = () => {
   const handleSignUp = async () => {
     // This is the validation you asked about. It works!
     if (!firstName || !lastName || !email || !password) {
-      return Alert.alert("Error", "Please fill in all fields");
+      return Alert.alert(t('common.error'), t('auth.fillAllFields'));
     }
-    if (password.length < 6) return Alert.alert("Error", "Password must be at least 6 characters");
+    if (password.length < 6) return Alert.alert(t('common.error'), t('auth.passwordMinLength'));
 
     if (!isLoaded) return;
 
@@ -85,7 +87,7 @@ const SignUpScreen = () => {
       setPendingVerification(true);
 
     } catch (err) {
-      Alert.alert("Error", err.errors?.[0]?.message || "Failed to create account");
+      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.signUpFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);
@@ -108,7 +110,7 @@ const SignUpScreen = () => {
           scrollEnabled={false} 
         >
 
-          <Text style={[authStyles.title, { color: theme.text }]}>Create Account</Text>
+          <Text style={[authStyles.title, { color: theme.text }]}>{t('auth.signUpTitle')}</Text>
 
           <View style={authStyles.formContainer}>
             <View style={authStyles.inputContainer}>
@@ -121,7 +123,7 @@ const SignUpScreen = () => {
                     borderColor: theme.border 
                   }
                 ]}
-                placeholder="First name"
+                placeholder={t('auth.firstNamePlaceholder')}
                 placeholderTextColor={theme.textLight}
                 value={firstName}
                 onChangeText={setFirstName}
@@ -139,7 +141,7 @@ const SignUpScreen = () => {
                     borderColor: theme.border 
                   }
                 ]}
-                placeholder="Last name"
+                placeholder={t('auth.lastNamePlaceholder')}
                 placeholderTextColor={theme.textLight}
                 value={lastName}
                 onChangeText={setLastName}
@@ -157,7 +159,7 @@ const SignUpScreen = () => {
                     borderColor: theme.border 
                   }
                 ]}
-                placeholder="Enter email"
+                placeholder={t('auth.emailPlaceholder')}
                 placeholderTextColor={theme.textLight}
                 value={email}
                 onChangeText={setEmail}
@@ -176,7 +178,7 @@ const SignUpScreen = () => {
                     borderColor: theme.border 
                   }
                 ]}
-                placeholder="Enter password"
+                placeholder={t('auth.passwordPlaceholder')}
                 placeholderTextColor={theme.textLight}
                 value={password}
                 onChangeText={setPassword}
@@ -206,14 +208,14 @@ const SignUpScreen = () => {
               activeOpacity={0.8}
             >
               <Text style={[authStyles.buttonText, { color: theme.white }]}>
-                {loading ? "Creating Account..." : "Sign Up"}
+                {loading ? t('auth.creatingAccount') : t('auth.signUpAction')}
               </Text>
             </TouchableOpacity>
           </View>
 
           <View style={authStyles.dividerContainer}>
             <View style={[authStyles.dividerLine, { backgroundColor: theme.border }]} />
-            <Text style={[authStyles.dividerText, { color: theme.textLight }]}>OR</Text>
+            <Text style={[authStyles.dividerText, { color: theme.textLight }]}>{t('auth.orDivider')}</Text>
             <View style={[authStyles.dividerLine, { backgroundColor: theme.border }]} />
           </View>
 
@@ -227,7 +229,7 @@ const SignUpScreen = () => {
                 style={authStyles.socialIcon}
               />
               <Text style={[authStyles.socialButtonText, { color: theme.text }]}>
-                Sign up with Google
+                {t('auth.continueWithGoogle')}
               </Text>
             </TouchableOpacity>
             
@@ -242,7 +244,7 @@ const SignUpScreen = () => {
                   tintColor="#fff"
                 />
                 <Text style={[authStyles.socialButtonText, { color: '#fff' }]}>
-                  Sign up with Apple
+                  {t('auth.continueWithApple')}
                 </Text>
               </TouchableOpacity>
             )}
@@ -250,7 +252,7 @@ const SignUpScreen = () => {
 
           <TouchableOpacity style={authStyles.linkContainer} onPress={() => router.back()}>
             <Text style={[authStyles.linkText, { color: theme.text }]}>
-              Already have an account? <Text style={[authStyles.link, { color: theme.primary }]}>Sign In</Text>
+              {t('auth.alreadyHavePrefix')} <Text style={[authStyles.link, { color: theme.primary }]}>{t('auth.signInLink')}</Text>
             </Text>
           </TouchableOpacity>
         </ScrollView>

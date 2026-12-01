@@ -16,12 +16,14 @@ import { Image } from 'expo-image';
 import { COLORS } from '../../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../ThemeContext'; // Import Theme Context
+import { useLanguage } from '../LanguageContext'; // Import Language Context
 import SafeAreaWrapper from '../components/safeAreaWrapper'; // Import SafeAreaWrapper
 
 export default function ForgotPassword() {
   const { signIn, setActive, isLoaded } = useSignIn();
   const router = useRouter();
   const { theme } = useTheme(); // Use Theme Hook
+  const { t } = useLanguage();
   
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -32,7 +34,7 @@ export default function ForgotPassword() {
 
   const handleSendCode = async () => {
     if (!email) {
-      Alert.alert('Error', 'Please enter your email');
+      Alert.alert(t('common.error'), t('auth.enterEmailError'));
       return;
     }
     
@@ -45,9 +47,9 @@ export default function ForgotPassword() {
         identifier: email,
       });
       setStep(2);
-      Alert.alert('Success', 'Reset code sent to your email!');
+      Alert.alert(t('common.success'), t('auth.resetCodeSent'));
     } catch (err) {
-      Alert.alert('Error', err.errors?.[0]?.message || 'Failed to send reset code');
+      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.resetCodeFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);
@@ -56,12 +58,12 @@ export default function ForgotPassword() {
 
   const handleResetPassword = async () => {
     if (!code || !newPassword) {
-      Alert.alert('Error', 'Please fill in all fields');
+      Alert.alert(t('common.error'), t('auth.fillAllFields'));
       return;
     }
 
     if (newPassword.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
+      Alert.alert(t('common.error'), t('auth.passwordMinLength'));
       return;
     }
 
@@ -77,11 +79,11 @@ export default function ForgotPassword() {
 
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId });
-        Alert.alert('Success', 'Password reset successfully!');
+        Alert.alert(t('common.success'), t('auth.passwordResetSuccess'));
         router.replace('/');
       }
     } catch (err) {
-      Alert.alert('Error', err.errors?.[0]?.message || 'Failed to reset password');
+      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.passwordResetFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);
@@ -110,13 +112,13 @@ export default function ForgotPassword() {
           </View>
 
           <Text style={[authStyles.title, { color: theme.text }]}>
-            {step === 1 ? 'Reset Password' : 'Enter New Password'}
+            {step === 1 ? t('auth.resetPasswordTitle') : t('auth.enterNewPasswordTitle')}
           </Text>
           
           {step === 1 ? (
             <>
               <Text style={[authStyles.subtitle, { color: theme.textLight }]}>
-                Enter your email address and we'll send you a reset code
+                {t('auth.resetPasswordSubtitle')}
               </Text>
               
               <View style={authStyles.formContainer}>
@@ -130,7 +132,7 @@ export default function ForgotPassword() {
                         borderColor: theme.border 
                       }
                     ]}
-                    placeholder="Enter email"
+                    placeholder={t('auth.emailPlaceholder')}
                     placeholderTextColor={theme.textLight}
                     value={email}
                     onChangeText={setEmail}
@@ -150,7 +152,7 @@ export default function ForgotPassword() {
                   activeOpacity={0.8}
                 >
                   <Text style={[authStyles.buttonText, { color: theme.white }]}>
-                    {loading ? 'Sending...' : 'Send Reset Code'}
+                    {loading ? t('auth.sending') : t('auth.sendResetCode')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -158,7 +160,7 @@ export default function ForgotPassword() {
           ) : (
             <>
               <Text style={[authStyles.subtitle, { color: theme.textLight }]}>
-                Enter the code sent to {email}
+                {t('auth.enterCodeSentTo', { email })}
               </Text>
               
               <View style={authStyles.formContainer}>
@@ -172,7 +174,7 @@ export default function ForgotPassword() {
                         borderColor: theme.border 
                       }
                     ]}
-                    placeholder="Verification code"
+                    placeholder={t('auth.verificationCodePlaceholder')}
                     placeholderTextColor={theme.textLight}
                     value={code}
                     onChangeText={setCode}
@@ -190,7 +192,7 @@ export default function ForgotPassword() {
                         borderColor: theme.border 
                       }
                     ]}
-                    placeholder="New password"
+                    placeholder={t('auth.newPasswordPlaceholder')}
                     placeholderTextColor={theme.textLight}
                     value={newPassword}
                     onChangeText={setNewPassword}
@@ -220,7 +222,7 @@ export default function ForgotPassword() {
                   activeOpacity={0.8}
                 >
                   <Text style={[authStyles.buttonText, { color: theme.white }]}>
-                    {loading ? 'Resetting...' : 'Reset Password'}
+                    {loading ? t('auth.resetting') : t('auth.resetPasswordButton')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -232,7 +234,7 @@ export default function ForgotPassword() {
             onPress={() => router.back()}
           >
             <Text style={[authStyles.linkText, { color: theme.text }]}>
-              <Text style={[authStyles.link, { color: theme.primary }]}>Back to Sign In</Text>
+              <Text style={[authStyles.link, { color: theme.primary }]}>{t('auth.backToSignIn')}</Text>
             </Text>
           </TouchableOpacity>
         </ScrollView>

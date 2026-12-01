@@ -17,6 +17,7 @@ import * as WebBrowser from "expo-web-browser";
 
 import { authStyles } from "../../assets/styles/auth.styles";
 import { useTheme } from "../ThemeContext"; // Import Theme Context
+import { useLanguage } from "../LanguageContext"; // Import Language Context
 import SafeAreaWrapper from "../components/safeAreaWrapper"; // Import SafeAreaWrapper
 
 // This is required for Apple Sign In to work on iOS
@@ -25,6 +26,7 @@ WebBrowser.maybeCompleteAuthSession();
 const SignInScreen = () => {
   const router = useRouter();
   const { theme } = useTheme(); // Use Theme Hook
+  const { t } = useLanguage();
 
   const { signIn, setActive, isLoaded } = useSignIn();
 
@@ -50,7 +52,7 @@ const SignInScreen = () => {
       }
     } catch (err) {
       console.error("OAuth error", JSON.stringify(err, null, 2));
-      Alert.alert("Error", err.errors?.[0]?.message || "Failed to sign in with social account");
+      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.socialSignInFailed'));
     }
   };
   // --- End of OAuth Setup ---
@@ -62,7 +64,7 @@ const SignInScreen = () => {
 
   const handleSignIn = async () => {
     if (!email || !password) {
-      Alert.alert("Error", "Please fill in all fields");
+      Alert.alert(t('common.error'), t('auth.fillAllFields'));
       return;
     }
 
@@ -80,11 +82,11 @@ const SignInScreen = () => {
         await setActive({ session: signInAttempt.createdSessionId });
         router.replace("/");
       } else {
-        Alert.alert("Error", "Sign in failed. Please try again.");
+        Alert.alert(t('common.error'), t('auth.signInFailed'));
         console.error(JSON.stringify(signInAttempt, null, 2));
       }
     } catch (err) {
-      Alert.alert("Error", err.errors?.[0]?.message || "Sign in failed");
+      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.signInFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);
@@ -111,7 +113,7 @@ const SignInScreen = () => {
             />
           </View>
 
-          <Text style={[authStyles.title, { color: theme.text }]}>Welcome Back</Text>
+          <Text style={[authStyles.title, { color: theme.text }]}>{t('auth.welcomeBack')}</Text>
 
           <View style={authStyles.formContainer}>
             {/* Email Input */}
@@ -125,7 +127,7 @@ const SignInScreen = () => {
                     borderColor: theme.border 
                   }
                 ]}
-                placeholder="Enter email"
+                placeholder={t('auth.emailPlaceholder')}
                 placeholderTextColor={theme.textLight}
                 value={email}
                 onChangeText={setEmail}
@@ -145,7 +147,7 @@ const SignInScreen = () => {
                     borderColor: theme.border 
                   }
                 ]}
-                placeholder="Enter password"
+                placeholder={t('auth.passwordPlaceholder')}
                 placeholderTextColor={theme.textLight}
                 value={password}
                 onChangeText={setPassword}
@@ -169,7 +171,7 @@ const SignInScreen = () => {
               style={{ alignSelf: 'flex-end', marginBottom: 15 }}
             >
               <Text style={{ color: theme.primary, fontSize: 14 }}>
-                Forgot Password?
+                {t('auth.forgotPassword')}
               </Text>
             </TouchableOpacity>
             
@@ -184,14 +186,14 @@ const SignInScreen = () => {
               activeOpacity={0.8}
             >
               <Text style={[authStyles.buttonText, { color: theme.white }]}>
-                {loading ? "Signing In..." : "Sign In"}
+                {loading ? t('auth.signingIn') : t('auth.signInTitle')}
               </Text>
             </TouchableOpacity>
           </View>
 
           <View style={authStyles.dividerContainer}>
             <View style={[authStyles.dividerLine, { backgroundColor: theme.border }]} />
-            <Text style={[authStyles.dividerText, { color: theme.textLight }]}>OR</Text>
+            <Text style={[authStyles.dividerText, { color: theme.textLight }]}>{t('auth.orDivider')}</Text>
             <View style={[authStyles.dividerLine, { backgroundColor: theme.border }]} />
           </View>
 
@@ -205,7 +207,7 @@ const SignInScreen = () => {
                 style={authStyles.socialIcon}
               />
               <Text style={[authStyles.socialButtonText, { color: theme.text }]}>
-                Sign in with Google
+                {t('auth.continueWithGoogle')}
               </Text>
             </TouchableOpacity>
             
@@ -220,7 +222,7 @@ const SignInScreen = () => {
                   tintColor="#fff" 
                 />
                 <Text style={[authStyles.socialButtonText, { color: '#fff' }]}>
-                  Sign in with Apple
+                  {t('auth.continueWithApple')}
                 </Text>
               </TouchableOpacity>
             )}
@@ -231,7 +233,7 @@ const SignInScreen = () => {
             onPress={() => router.push("/(auth)/sign-up")}
           >
             <Text style={[authStyles.linkText, { color: theme.text }]}>
-              Don&apos;t have an account? <Text style={[authStyles.link, { color: theme.primary }]}>Sign up</Text>
+              {t('auth.noAccountPrefix')} <Text style={[authStyles.link, { color: theme.primary }]}>{t('auth.signUpLink')}</Text>
             </Text>
           </TouchableOpacity>
 

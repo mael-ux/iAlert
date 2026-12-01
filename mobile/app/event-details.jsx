@@ -7,18 +7,21 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from './ThemeContext'; 
+import { useLanguage } from './LanguageContext';
 import SafeAreaWrapper from './components/safeAreaWrapper';
 import CustomHeader from './components/customHeader';
+import TranslatedText from './components/TranslatedText';
 
 export default function EventDetailsScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
   const { theme } = useTheme(); // Use Theme Hook
+  const { t } = useLanguage();
 
   const {
     eventId,
-    title = 'Evento de Desastre',
-    recommendation = 'Manténgase informado y siga las instrucciones de las autoridades.',
+    title = t('eventDetails.defaultTitle'),
+    recommendation = t('eventDetails.defaultRecommendation'),
     disasterTitle,
     riskLevel,
     coordinates,
@@ -40,27 +43,27 @@ export default function EventDetailsScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       
       {/* Replaced manual header with CustomHeader */}
-      <CustomHeader title="Detalles del Evento" />
+      <CustomHeader title={t('eventDetails.title')} />
 
       <ScrollView style={styles.content}>
         {/* Alerta - Red background usually stays red even in dark mode for importance */}
         <View style={styles.alertBanner}>
           <Ionicons name="warning" size={32} color="#fff" />
-          <Text style={styles.alertTitle}>¡Alerta Activa!</Text>
+          <Text style={styles.alertTitle}>{t('eventDetails.activeAlert')}</Text>
         </View>
 
         {/* Título del Evento */}
         <View style={[styles.section, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.eventTitle, { color: theme.text }]}>{title}</Text>
+          <TranslatedText text={title} style={[styles.eventTitle, { color: theme.text }]} />
           {disasterTitle && (
-            <Text style={[styles.disasterType, { color: theme.textLight }]}>{disasterTitle}</Text>
+            <TranslatedText text={disasterTitle} style={[styles.disasterType, { color: theme.textLight }]} />
           )}
         </View>
 
         {/* Nivel de Riesgo */}
         {riskLevel && (
           <View style={[styles.section, { borderBottomColor: theme.border }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Nivel de Riesgo</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('eventDetails.riskLevel')}</Text>
             <View style={[styles.riskContainer, { backgroundColor: theme.card }]}>
               <View
                 style={[
@@ -77,17 +80,17 @@ export default function EventDetailsScreen() {
         <View style={[styles.section, { borderBottomColor: theme.border }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="shield-checkmark" size={24} color={theme.primary} />
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Recomendaciones</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('eventDetails.recommendations')}</Text>
           </View>
           {/* Warning card usually stays yellow/orange, but we ensure text is readable */}
           <View style={styles.recommendationCard}>
-            <Text style={styles.recommendationText}>{recommendation}</Text>
+            <TranslatedText text={recommendation} style={styles.recommendationText} />
           </View>
         </View>
 
         {/* Acciones */}
         <View style={[styles.section, { borderBottomColor: 'transparent' }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Acciones</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('eventDetails.actions')}</Text>
           
           {coordinates && (
             <TouchableOpacity 
@@ -95,7 +98,7 @@ export default function EventDetailsScreen() {
               onPress={openMap}
             >
               <Ionicons name="map-outline" size={20} color={theme.white} />
-              <Text style={[styles.actionButtonText, { color: theme.white }]}>Ver en Mapa</Text>
+              <Text style={[styles.actionButtonText, { color: theme.white }]}>{t('eventDetails.viewOnMap')}</Text>
             </TouchableOpacity>
           )}
 
@@ -109,7 +112,7 @@ export default function EventDetailsScreen() {
           >
             <Ionicons name="call-outline" size={20} color={theme.primary} />
             <Text style={[styles.actionButtonText, { color: theme.primary }]}>
-              Llamar a Emergencias
+              {t('eventDetails.callEmergency')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -117,10 +120,10 @@ export default function EventDetailsScreen() {
         {/* Información Adicional */}
         <View style={styles.section}>
           <Text style={[styles.infoText, { color: theme.textLight }]}>
-            ID del Evento: {eventId}
+            {t('eventDetails.eventId')}: {eventId}
           </Text>
           <Text style={[styles.infoText, { color: theme.textLight }]}>
-            Recibido: {new Date().toLocaleString()}
+            {t('eventDetails.received')}: {new Date().toLocaleString()}
           </Text>
         </View>
       </ScrollView>

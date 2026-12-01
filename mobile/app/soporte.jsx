@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Linking, TouchableOpacity } from 'react-native';
 import { useTheme } from './ThemeContext'; 
+import { useLanguage } from './LanguageContext';
 import SafeAreaWrapper from './components/safeAreaWrapper'; // Added
 import CustomHeader from './components/customHeader';       // Added
 
@@ -24,15 +25,16 @@ const handleEmailPress = (email) => {
 
 export default function SupportScreen() {
   const { theme } = useTheme();
+  const { t } = useLanguage();
 
   return (
     <SafeAreaWrapper style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Header Implementation */}
-      <CustomHeader title="Soporte iAlert" backTo="/(tabs)/user" />
+      <CustomHeader title={t('support.title')} backTo="/(tabs)/user" />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Text style={[styles.subtitle, { color: theme.textLight }]}>
-          Presiona cualquier correo electrónico para iniciar un mensaje.
+          {t('support.subtitle')}
         </Text>
 
         {/* Mapeo de las categorías de contacto */}
@@ -45,7 +47,7 @@ export default function SupportScreen() {
             ]}
           >
             <Text style={[styles.categoryTitle, { color: theme.primary || '#007aff' }]}>
-              {group.category}
+              {t('support.techSupport')}
             </Text>
             {group.people.map((person, personIndex) => (
               <View key={personIndex} style={styles.personRow}>
