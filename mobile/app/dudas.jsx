@@ -11,6 +11,7 @@ import {
   ScrollView // Added ScrollView
 } from 'react-native';
 import { useTheme } from './ThemeContext';
+import { useLanguage } from './LanguageContext';
 import { MaterialIcons } from '@expo/vector-icons';
 import SafeAreaWrapper from './components/safeAreaWrapper'; // Import Added
 import CustomHeader from './components/customHeader';       // Import Added
@@ -65,55 +66,24 @@ const AccordionItem = ({ question, answer }) => {
 // --- Componente Principal de la Pantalla ---
 export default function AlertsScreen() {
   const { theme } = useTheme();
+  const { t } = useLanguage();
 
   // Datos de las Preguntas Frecuentes (FAQ)
   const faqData = [
-    {
-      id: 1,
-      question: " ¿Qué tipo de desastres naturales notifica iAlert?",
-      answer: "iAlert envía alertas de terremotos, huracanes, tormentas, inundaciones, incendios forestales y otros eventos de riesgo emitidos por autoridades oficiales.",
-    },
-    {
-      id: 2,
-      question: "¿Necesito estar conectado a internet para recibir alertas?",
-      answer: "Sí, se requiere conexión a internet o datos móviles para recibir notificaciones en tiempo real.",
-    },
-    {
-      id: 3,
-      question: "¿La app funciona en cualquier país?",
-      answer: "Actualmente iAlert funciona en los países compatibles con nuestras fuentes oficiales de datos. Seguimos ampliando cobertura.",
-    },
-    {
-      id: 4,
-      question: "¿La app puede funcionar sin GPS?",
-      answer: "Sí, pero las alertas no estarán personalizadas a tu ubicación exacta.",
-    },
-    {
-      id: 5,
-      question: "¿Qué hago si la app no me envía notificaciones?",
-      answer: "Revisa permisos de notificación, conexión a internet y asegúrate de que tu ubicación esté activada.",
-    },
-    {
-      id: 6,
-      question: "¿Por qué a veces las alertas llegan con retraso?",
-      answer: "Algunas alertas se publican después de que organismos oficiales verifican la información para evitar errores.",
-    },
-    {
-      id: 7,
-      question: "¿Qué significa la clasificación de riesgo en las notificaciones?",
-      answer: "Las alertas pueden ser: Informativas, Preventivas o de Emergencia — dependiendo del nivel de peligro.",
-    },
-    {
-      id: 8,
-      question: "¿Qué hago si recibo una alerta falsa?",
-      answer: "Revisa la información dentro de la alerta. Si crees que es incorrecta, puedes reportarla en la sección “Soporte”.",
-    },
+    { id: 1, question: t('faq.q1'), answer: t('faq.a1') },
+    { id: 2, question: t('faq.q2'), answer: t('faq.a2') },
+    { id: 3, question: t('faq.q3'), answer: t('faq.a3') },
+    { id: 4, question: t('faq.q4'), answer: t('faq.a4') },
+    { id: 5, question: t('faq.q5'), answer: t('faq.a5') },
+    { id: 6, question: t('faq.q6'), answer: t('faq.a6') },
+    { id: 7, question: t('faq.q7'), answer: t('faq.a7') },
+    { id: 8, question: t('faq.q8'), answer: t('faq.a8') },
   ];
 
   return (
     <SafeAreaWrapper style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Added Custom Header */}
-      <CustomHeader title="Preguntas Frecuentes" backTo="/(tabs)/user" />
+      <CustomHeader title={t('faq.title')} backTo="/(tabs)/user" />
       
       {/* Wrapped in ScrollView so you can see all items */}
       <ScrollView 

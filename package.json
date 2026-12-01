@@ -1,6 +1,6 @@
 {
   "name": "ialert",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "test:ai": "python3 AI/test_disasters.py && python3 AI/test_chat.py",

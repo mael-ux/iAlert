@@ -14,11 +14,13 @@ import { authStyles } from "../../assets/styles/auth.styles";
 import { Image } from "expo-image";
 import { COLORS } from "../../constants/colors"; // Kept for reference if needed, though theme is preferred
 import { useTheme } from "../ThemeContext"; // Import Theme Context
+import { useLanguage } from "../LanguageContext"; // Import Language Context
 import SafeAreaWrapper from "../components/safeAreaWrapper"; // Import SafeAreaWrapper
 
 const VerifyEmail = ({ email, onBack }) => {
   const { isLoaded, signUp, setActive } = useSignUp();
   const { theme } = useTheme(); // Use Theme Hook
+  const { t } = useLanguage();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -32,11 +34,11 @@ const VerifyEmail = ({ email, onBack }) => {
       if (signUpAttempt.status === "complete") {
         await setActive({ session: signUpAttempt.createdSessionId });
       } else {
-        Alert.alert("Error", "Verification failed. Please try again.");
+        Alert.alert(t('common.error'), t('auth.verificationFailed'));
         console.error(JSON.stringify(signUpAttempt, null, 2));
       }
     } catch (err) {
-      Alert.alert("Error", err.errors?.[0]?.message || "Verification failed");
+      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.verificationFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);
@@ -64,9 +66,9 @@ const VerifyEmail = ({ email, onBack }) => {
           </View>
 
           {/* Title */}
-          <Text style={[authStyles.title, { color: theme.text }]}>Verify Your Email</Text>
+          <Text style={[authStyles.title, { color: theme.text }]}>{t('auth.verifyEmailTitle')}</Text>
           <Text style={[authStyles.subtitle, { color: theme.textLight }]}>
-            We&apos;ve sent a verification code to {email}
+            {t('auth.verifyEmailSubtitle', { email })}
           </Text>
 
           <View style={authStyles.formContainer}>
@@ -81,7 +83,7 @@ const VerifyEmail = ({ email, onBack }) => {
                     borderColor: theme.border,
                   },
                 ]}
-                placeholder="Enter verification code"
+                placeholder={t('auth.enterVerificationCode')}
                 placeholderTextColor={theme.textLight}
                 value={code}
                 onChangeText={setCode}
@@ -102,14 +104,14 @@ const VerifyEmail = ({ email, onBack }) => {
               activeOpacity={0.8}
             >
               <Text style={[authStyles.buttonText, { color: theme.white }]}>
-                {loading ? "Verifying..." : "Verify Email"}
+                {loading ? t('auth.verifying') : t('auth.verifyEmailButton')}
               </Text>
             </TouchableOpacity>
 
             {/* Back to Sign Up */}
             <TouchableOpacity style={authStyles.linkContainer} onPress={onBack}>
               <Text style={[authStyles.linkText, { color: theme.text }]}>
-                <Text style={[authStyles.link, { color: theme.primary }]}>Back to Sign Up</Text>
+                <Text style={[authStyles.link, { color: theme.primary }]}>{t('auth.backToSignUp')}</Text>
               </Text>
             </TouchableOpacity>
           </View>

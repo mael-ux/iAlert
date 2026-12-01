@@ -18,6 +18,8 @@ import SafeAreaWrapper from './components/safeAreaWrapper';
 import CustomHeader from './components/customHeader';
 import { API_URL } from '../constants/api';
 import { useTheme } from './ThemeContext'; // Import context
+import { useLanguage } from './LanguageContext';
+import TranslatedText from './components/TranslatedText';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 48) / 2; // 2 columns with padding
@@ -25,6 +27,7 @@ const CARD_WIDTH = (width - 48) / 2; // 2 columns with padding
 export default function NASAGalleryScreen() {
   const router = useRouter();
   const { theme } = useTheme(); // Use the hook
+  const { t, language } = useLanguage();
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
@@ -85,10 +88,10 @@ export default function NASAGalleryScreen() {
   if (loading) {
     return (
       <SafeAreaWrapper style={[styles.container, { backgroundColor: theme.background }]}>
-        <CustomHeader title="NASA Gallery" backTo="/(tabs)/user" />
+        <CustomHeader title={t('nasa.title')} backTo="/(tabs)/user" />
         <View style={styles.centerContent}>
           <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[styles.loadingText, { color: theme.textLight }]}>Loading gallery...</Text>
+          <Text style={[styles.loadingText, { color: theme.textLight }]}>{t('nasa.loading')}</Text>
         </View>
       </SafeAreaWrapper>
     );
@@ -96,7 +99,7 @@ export default function NASAGalleryScreen() {
 
   return (
     <SafeAreaWrapper style={[styles.container, { backgroundColor: theme.background }]}>
-      <CustomHeader title="NASA Gallery" backTo="/(tabs)/user" />
+      <CustomHeader title={t('nasa.title')} backTo="/(tabs)/user" />
       
       <FlatList
         data={photos}
@@ -135,13 +138,14 @@ export default function NASAGalleryScreen() {
               />
               
               <View style={styles.photoInfo}>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>
-                  {selectedPhoto.title}
-                </Text>
+                <TranslatedText
+                  text={selectedPhoto.title}
+                  style={[styles.modalTitle, { color: theme.text }]}
+                />
                 
                 {selectedPhoto.date && (
                   <Text style={[styles.photoDate, { color: theme.textLight }]}>
-                    📅 {new Date(selectedPhoto.date).toLocaleDateString('en-US', {
+                    📅 {new Date(selectedPhoto.date).toLocaleDateString(language === 'en' ? 'en-US' : language, {
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric'
@@ -150,14 +154,15 @@ export default function NASAGalleryScreen() {
                 )}
                 
                 {selectedPhoto.description && (
-                  <Text style={[styles.photoDescription, { color: theme.text }]}>
-                    {selectedPhoto.description}
-                  </Text>
+                  <TranslatedText
+                    text={selectedPhoto.description}
+                    style={[styles.photoDescription, { color: theme.text }]}
+                  />
                 )}
                 
                 {selectedPhoto.credits && (
                   <View style={[styles.creditsContainer, { backgroundColor: theme.card }]}>
-                    <Text style={[styles.creditsLabel, { color: theme.textLight }]}>Credits:</Text>
+                    <Text style={[styles.creditsLabel, { color: theme.textLight }]}>{t('nasa.credits')}</Text>
                     <Text style={[styles.creditsText, { color: theme.text }]}>{selectedPhoto.credits}</Text>
                   </View>
                 )}

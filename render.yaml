@@ -12,4 +12,10 @@ services:
         value: 3.11.0
       - key: PORT
         value: 8000
+      - key: GEMINI_API_KEY
+        sync: false  # Set in Render dashboard — never commit the value
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: OPENWEATHER_API_KEY
+        sync: false  # Set in Render dashboard — never commit the value
     healthCheckPath: /api/health

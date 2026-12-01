@@ -25,12 +25,13 @@ from AI.chat_agent import (
     run_chat_turn,
 )
 from AI.disasters import DisasterService, normalize_eonet
+from AI.translation import translate_strings
 
 # Initialize FastAPI app
 app = FastAPI(
     title="iAlert AI Service",
     description="GenAI chatbot and disaster-data API",
-    version="1.0.0"
+    version="1.1.0"
 )
 
 # CORS configuration - allows requests from your mobile app
@@ -63,6 +64,16 @@ class ChatResponse(BaseModel):
     response: str
     session_id: str
     tool_calls: Optional[List[ToolCall]] = None
+
+class TranslateRequest(BaseModel):
+    texts: List[str]
+    target_lang: str = "es"
+    source_lang: Optional[str] = None
+
+class TranslateResponse(BaseModel):
+    translations: List[str]
+    target_lang: str
+    provider: str
 
 # Prepare static country data on startup
 @app.on_event("startup")
@@ -255,6 +266,33 @@ async def chat(request: ChatRequest):
         response=text,
         session_id=session.session_id,
         tool_calls=[ToolCall(**tc) for tc in tool_calls] or None,
+    )
+
+
+@app.post("/api/translate", response_model=TranslateResponse, dependencies=[Depends(verify_api_key)])
+async def translate_endpoint(request: TranslateRequest):
+    """
+    Pluggable multi-language batch translation endpoint.
+    Uses in-memory cache and active translation provider (Gemini / DeepL).
+    """
+    if not request.texts:
+        return TranslateResponse(
+            translations=[],
+            target_lang=request.target_lang,
+            provider="none",
+        )
+
+    # Sanitize inputs
+    sanitized = [str(t) for t in request.texts[:50]]  # Cap at 50 per batch
+    translations, provider = translate_strings(
+        texts=sanitized,
+        target_lang=request.target_lang,
+        source_lang=request.source_lang,
+    )
+    return TranslateResponse(
+        translations=translations,
+        target_lang=request.target_lang,
+        provider=provider,
     )
 
 # Initialize disaster ingestion service

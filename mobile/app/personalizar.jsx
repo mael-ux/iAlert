@@ -2,17 +2,19 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from './ThemeContext';
+import { useLanguage } from './LanguageContext';
 import { THEMES } from '../constants/colors';
 import SafeAreaWrapper from './components/safeAreaWrapper'; // Added import
 import CustomHeader from './components/customHeader';       // Added import
 
 const SettingsScreen = () => {
   const { theme, setTheme, currentThemeName } = useTheme();
+  const { t } = useLanguage();
 
   return (
     <SafeAreaWrapper style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Replaced Text title with CustomHeader */}
-      <CustomHeader title="Elige tu Tema 🎨" backTo="/(tabs)/user" />
+      <CustomHeader title={t('customize.title')} backTo="/(tabs)/user" />
       
       <View style={styles.themeSelector}>
         {Object.keys(THEMES).map((name) => (

@@ -4,9 +4,12 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth, useUser } from "@clerk/clerk-expo";
 import { useTheme } from "../ThemeContext";
+import { useLanguage } from "../LanguageContext";
 import { API_URL } from "../../constants/api";
 import { CATEGORY_META, TIER_META, timeAgo } from "../../lib/incidentMeta";
 import { getCoordsQuiet } from "../../lib/location";
+import { translateEarthquakeTitle, translateDisasterCategory } from "../../lib/disasterTaxonomy";
+import TranslatedText from "../components/TranslatedText";
 
 const STALE_HOURS = 6; // ask "still there?" when nobody confirmed for this long
 
@@ -14,6 +17,7 @@ export default function IncidentDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { theme } = useTheme();
+  const { t, language } = useLanguage();
   const { userId } = useAuth();
   const { user } = useUser();
   const uid = userId || user?.id;
@@ -30,7 +34,7 @@ export default function IncidentDetailScreen() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const inc = await res.json();
       setIncident(inc);
-      fetch(`${API_URL}/incidents/recommendations?category=${inc.category}&language=en`)
+      fetch(`${API_URL}/incidents/recommendations?category=${inc.category}&language=${language === 'es' ? 'es' : 'en'}`)
         .then((r) => r.json())
         .then((d) => setRecs(d.recommendations || []))
         .catch(() => {});
@@ -111,10 +115,14 @@ export default function IncidentDetailScreen() {
 
       <View style={styles.row}>
         <Ionicons name={meta.icon} size={26} color={meta.color} />
-        <Text style={[styles.title, { color: theme.text, flex: 1 }]}>{incident.title}</Text>
+        <TranslatedText
+          text={translateEarthquakeTitle(incident.title, language)}
+          enabled={translateEarthquakeTitle(incident.title, language) === incident.title || (language !== 'es' && language !== 'en')}
+          style={[styles.title, { color: theme.text, flex: 1 }]}
+        />
       </View>
       <Text style={[styles.meta, { color: theme.textLight }]}>
-        {meta.label} · {incident.severity} · {timeAgo(incident.startedAt)}
+        {translateDisasterCategory(incident.category, language)} · {incident.severity} · {timeAgo(incident.startedAt)}
       </Text>
 
       <View style={[styles.tierBox, { borderColor: tier.color }]}>
@@ -161,13 +169,13 @@ export default function IncidentDetailScreen() {
 
       {stale && incident.status === "active" && (
         <View style={[styles.card, card, { borderColor: "#e0a100" }]}>
-          <Text style={{ color: theme.text, fontWeight: "700" }}>¿Sigue ocurriendo?</Text>
+          <Text style={{ color: theme.text, fontWeight: "700" }}>{t('feed.stillActivePrompt')}</Text>
           <View style={[styles.row, { marginTop: 10 }]}>
             <TouchableOpacity style={[styles.btn, { backgroundColor: "#2e9e5b" }]} onPress={() => send("still-there", 1)}>
-              <Text style={styles.btnText}>Sí, sigue</Text>
+              <Text style={styles.btnText}>{t('feed.yesActive')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.btn, { backgroundColor: "#c0392b" }]} onPress={() => send("still-there", -1)}>
-              <Text style={styles.btnText}>Ya terminó</Text>
+              <Text style={styles.btnText}>{t('feed.resolved')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -184,7 +192,7 @@ export default function IncidentDetailScreen() {
         </TouchableOpacity>
         <TouchableOpacity style={[styles.voteBtn, card, incident.myVotes?.still_there === 1 && styles.voteOn]} onPress={() => send("still-there", 1)}>
           <Ionicons name={incident.myVotes?.still_there === 1 ? "checkmark-circle" : "checkmark-circle-outline"} size={18} color={theme.text} />
-          <Text style={{ color: theme.text }}>Confirmar</Text>
+          <Text style={{ color: theme.text }}>{language === 'es' ? 'Confirmar' : 'Confirm'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -196,7 +204,7 @@ export default function IncidentDetailScreen() {
           }
         >
           <Ionicons name="megaphone-outline" size={18} color="#fff" />
-          <Text style={styles.btnText}>Añadir mi reporte a este incidente</Text>
+          <Text style={styles.btnText}>{language === 'es' ? 'Añadir mi reporte a este incidente' : 'Add my report to this incident'}</Text>
         </TouchableOpacity>
       )}
 
@@ -204,18 +212,26 @@ export default function IncidentDetailScreen() {
 
       {recs.length > 0 && (
         <>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Qué hacer</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('incident.recommendationsTitle')}</Text>
           {recs.map((r) => (
             <View key={r.id} style={[styles.card, card]}>
-              <Text style={[styles.cardTitle, { color: theme.text }]}>{r.title}</Text>
-              <Text style={{ color: theme.text, marginTop: 4 }}>{r.body}</Text>
+              <TranslatedText
+                text={r.title}
+                enabled={language !== 'es' && language !== 'en'}
+                style={[styles.cardTitle, { color: theme.text }]}
+              />
+              <TranslatedText
+                text={r.body}
+                enabled={language !== 'es' && language !== 'en'}
+                style={{ color: theme.text, marginTop: 4 }}
+              />
               <Text style={{ color: theme.textLight, fontSize: 12, marginTop: 6 }}>Fuente: {r.sourceOrg}</Text>
             </View>
           ))}
         </>
       )}
 
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>Fuentes oficiales ({incident.sources.length})</Text>
+      <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('incident.sourceOfficial')} ({incident.sources.length})</Text>
       {incident.sources.length === 0 ? (
         <Text style={{ color: theme.textLight }}>Aún sin fuentes oficiales.</Text>
       ) : (
@@ -228,7 +244,7 @@ export default function IncidentDetailScreen() {
         ))
       )}
 
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>Reportes de la comunidad ({incident.reports.length})</Text>
+      <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('incident.sourceCommunity')} ({incident.reports.length})</Text>
       {incident.reports.length === 0 ? (
         <Text style={{ color: theme.textLight }}>Aún sin reportes.</Text>
       ) : (
@@ -239,7 +255,11 @@ export default function IncidentDetailScreen() {
               {r.trustedAuthor && <View style={[styles.kindTag, { backgroundColor: "#2e9e5b22" }]}><Text style={[styles.kindTagText, { color: "#2e9e5b" }]}>HISTORIAL CONFIABLE</Text></View>}
               {r.mine && <View style={[styles.kindTag, { backgroundColor: "#8882" }]}><Text style={[styles.kindTagText, { color: theme.textLight }]}>TÚ</Text></View>}
             </View>
-            <Text style={{ color: theme.text }}>{r.description || "(sin descripción)"}</Text>
+            <TranslatedText
+              text={r.description || (language === 'es' ? "(sin descripción)" : "(no description)")}
+              enabled={Boolean(r.description)}
+              style={{ color: theme.text }}
+            />
             {(r.media || []).filter((m) => /^https?:/.test(m.url)).map((m, i) => (
               <View key={i} style={{ marginTop: 8 }}>
                 <Image source={{ uri: m.url }} style={{ width: "100%", height: 180, borderRadius: 10 }} />

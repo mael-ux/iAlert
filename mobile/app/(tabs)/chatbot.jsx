@@ -20,14 +20,16 @@ import {
   CHAT_SESSION_KEY,
 } from "../../constants/chatConfig";
 import { useTheme } from "../ThemeContext"; // Import theme context
+import { useLanguage } from "../LanguageContext"; // Import language context
 
 const WELCOME_TEXT =
   "👋 Hi! Ask me about weather or disaster risk anywhere in the world.";
 
 export default function ChatBot() {
   const { theme } = useTheme(); // Use the theme hook
+  const { t } = useLanguage(); // Use the language hook
 
-  const [messages, setMessages] = useState([{ from: "bot", text: WELCOME_TEXT }]);
+  const [messages, setMessages] = useState([{ from: "bot", text: t('chat.welcomeMessage') }]);
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -106,7 +108,7 @@ export default function ChatBot() {
 
       setMessages((m) => [
         ...m,
-        { from: "bot", text: data.response ?? "⚠️ Empty response from AI service." },
+        { from: "bot", text: data.response ?? t('chat.emptyResponse') },
       ]);
     } catch (err) {
       console.error("Chat error:", err);
@@ -115,7 +117,7 @@ export default function ChatBot() {
         ...m,
         {
           from: "bot",
-          text: "⚠️ Couldn't reach the AI service. Check your connection and try again.",
+          text: t('chat.connectionError'),
           error: true,
         },
       ]);
@@ -181,7 +183,7 @@ export default function ChatBot() {
             style={[styles.retryBtn, { backgroundColor: theme.primary }]}
             onPress={retryFailed}
           >
-            <Text style={[styles.retryBtnText, { color: theme.white }]}>↻ Retry</Text>
+            <Text style={[styles.retryBtnText, { color: theme.white }]}>{t('chat.retryButton')}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -195,7 +197,7 @@ export default function ChatBot() {
           ]}
           value={input}
           onChangeText={setInput}
-          placeholder="Ask about weather or disaster risk…"
+          placeholder={t('chat.inputPlaceholder')}
           placeholderTextColor={theme.text + "80"}
           multiline
           editable={!isLoading}

@@ -11,11 +11,44 @@ import {
   StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useLanguage } from './LanguageContext';
 
 const { width, height } = Dimensions.get('window');
 
+const wait = (milliseconds) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+/*
+ * Estrellas estáticas para darle profundidad al fondo.
+ * No dependemos de imágenes externas.
+ */
+const STARS = [
+  { x: '8%', y: '12%', size: 2, opacity: 0.7 },
+  { x: '18%', y: '25%', size: 1, opacity: 0.5 },
+  { x: '29%', y: '9%', size: 2, opacity: 0.8 },
+  { x: '42%', y: '18%', size: 1, opacity: 0.6 },
+  { x: '55%', y: '8%', size: 2, opacity: 0.7 },
+  { x: '68%', y: '20%', size: 1, opacity: 0.5 },
+  { x: '82%', y: '11%', size: 2, opacity: 0.8 },
+  { x: '92%', y: '28%', size: 1, opacity: 0.6 },
+
+  { x: '12%', y: '42%', size: 1, opacity: 0.5 },
+  { x: '23%', y: '55%', size: 2, opacity: 0.7 },
+  { x: '34%', y: '38%', size: 1, opacity: 0.8 },
+  { x: '72%', y: '44%', size: 2, opacity: 0.6 },
+  { x: '87%', y: '53%', size: 1, opacity: 0.8 },
+
+  { x: '6%', y: '72%', size: 2, opacity: 0.6 },
+  { x: '19%', y: '84%', size: 1, opacity: 0.7 },
+  { x: '37%', y: '76%', size: 2, opacity: 0.5 },
+  { x: '63%', y: '82%', size: 1, opacity: 0.7 },
+  { x: '79%', y: '74%', size: 2, opacity: 0.6 },
+  { x: '94%', y: '88%', size: 1, opacity: 0.8 },
+];
+
 export default function HomeScreen() {
   const router = useRouter();
+  const { t } = useLanguage();
 
   // Animación de las puertas
   const doorProgress = useRef(new Animated.Value(0)).current;
@@ -179,7 +212,7 @@ export default function HomeScreen() {
           <View style={styles.logoLine} />
 
           <Text style={styles.tagline}>
-            SISTEMA INTELIGENTE DE ALERTAS
+            {t('intro.tagline')}
           </Text>
         </Animated.View>
       </View>
@@ -226,42 +259,11 @@ export default function HomeScreen() {
           },
         ]}
       >
-        PREPARANDO SISTEMA...
+        {t('intro.preparing')}
       </Animated.Text>
     </Animated.View>
   );
 }
-
-const wait = (milliseconds) =>
-  new Promise((resolve) => setTimeout(resolve, milliseconds));
-
-/*
- * Estrellas estáticas para darle profundidad al fondo.
- * No dependemos de imágenes externas.
- */
-const STARS = [
-  { x: '8%', y: '12%', size: 2, opacity: 0.7 },
-  { x: '18%', y: '25%', size: 1, opacity: 0.5 },
-  { x: '29%', y: '9%', size: 2, opacity: 0.8 },
-  { x: '42%', y: '18%', size: 1, opacity: 0.6 },
-  { x: '55%', y: '8%', size: 2, opacity: 0.7 },
-  { x: '68%', y: '20%', size: 1, opacity: 0.5 },
-  { x: '82%', y: '11%', size: 2, opacity: 0.8 },
-  { x: '92%', y: '28%', size: 1, opacity: 0.6 },
-
-  { x: '12%', y: '42%', size: 1, opacity: 0.5 },
-  { x: '23%', y: '55%', size: 2, opacity: 0.7 },
-  { x: '34%', y: '38%', size: 1, opacity: 0.8 },
-  { x: '72%', y: '44%', size: 2, opacity: 0.6 },
-  { x: '87%', y: '53%', size: 1, opacity: 0.8 },
-
-  { x: '6%', y: '72%', size: 2, opacity: 0.6 },
-  { x: '19%', y: '84%', size: 1, opacity: 0.7 },
-  { x: '37%', y: '76%', size: 2, opacity: 0.5 },
-  { x: '63%', y: '82%', size: 1, opacity: 0.7 },
-  { x: '79%', y: '74%', size: 2, opacity: 0.6 },
-  { x: '94%', y: '88%', size: 1, opacity: 0.8 },
-];
 
 const styles = StyleSheet.create({
   container: {

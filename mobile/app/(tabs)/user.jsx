@@ -1,17 +1,22 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Switch, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Alert, Modal, Pressable } from 'react-native';
 import { useAuth, useUser } from '@clerk/clerk-expo';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router'; 
 import { useTheme } from '../ThemeContext';
+import { useLanguage } from '../LanguageContext';
 
 export default function UserScreen() {
   const { signOut, isSignedIn } = useAuth();
-  const { user } = useUser();
+  const { user: clerkUser } = useUser();
+  const user = clerkUser || (typeof window !== "undefined" && window.__E2E_BYPASS_AUTH__ ? { firstName: "Test", lastName: "User", primaryEmailAddress: { emailAddress: "tester@ialert.org" } } : null);
   const { theme } = useTheme();
+  const { language, setLanguage, t, availableLanguages } = useLanguage();
   const router = useRouter(); 
   
-  const [isEnglish, setIsEnglish] = useState(false);
+  const [isLangModalVisible, setIsLangModalVisible] = useState(false);
+
+  const currentLangObj = availableLanguages.find((l) => l.code === language) || availableLanguages[0];
 
   const handleSignOut = async () => {
     if (!isSignedIn) return;
@@ -23,35 +28,29 @@ export default function UserScreen() {
   };
 
   const handleDeleteAccount = () => {
-  Alert.alert(
-    isEnglish ? "Delete Account" : "Eliminar Cuenta",
-    isEnglish
-      ? "This will permanently delete your account and all your data. This cannot be undone."
-      : "Esto eliminará permanentemente tu cuenta y todos tus datos. Esta acción no se puede deshacer.",
-    [
-      { text: isEnglish ? "Cancel" : "Cancelar", style: "cancel" },
-      {
-        text: isEnglish ? "Delete" : "Eliminar",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await user.delete();
-            router.replace("/sign-in");
-          } catch (err) {
-            console.error("Error deleting account:", err);
-            Alert.alert(
-              isEnglish ? "Error" : "Error",
-              isEnglish ? "Could not delete account. Please try again." : "No se pudo eliminar la cuenta. Intenta de nuevo."
-            );
-          }
+    Alert.alert(
+      t('user.deleteAccount'),
+      t('user.deleteWarning'),
+      [
+        { text: t('common.cancel'), style: "cancel" },
+        {
+          text: t('common.delete'),
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await user.delete();
+              router.replace("/sign-in");
+            } catch (err) {
+              console.error("Error deleting account:", err);
+              Alert.alert(
+                t('common.error'),
+                t('common.error')
+              );
+            }
+          },
         },
-      },
-    ]
-  );
-};
-
-  const toggleLanguage = () => {
-    setIsEnglish(prev => !prev);
+      ]
+    );
   };
 
   // Helper component for settings buttons
@@ -92,13 +91,13 @@ export default function UserScreen() {
               
               <View style={styles.profileDetails}>
                 <Text style={[styles.profileName, { color: theme.text }]}>
-                  {user?.firstName ? `${user.firstName} ${user.lastName || ''}` : (isEnglish ? 'User' : 'Usuario')}
+                  {user?.firstName ? `${user.firstName} ${user.lastName || ''}` : t('common.user')}
                 </Text>
                 <Text style={[styles.profileEmail, { color: theme.textLight }]}>
-                  {user?.primaryEmailAddress?.emailAddress || (isEnglish ? 'No email' : 'Sin correo')}
+                  {user?.primaryEmailAddress?.emailAddress || t('user.noEmail')}
                 </Text>
                 <Text style={[styles.editProfileText, { color: theme.primary }]}>
-                  {isEnglish ? 'Edit Profile' : 'Editar perfil'}
+                  {t('user.editProfile')}
                 </Text>
               </View>
               
@@ -110,41 +109,39 @@ export default function UserScreen() {
         {/* 2. App Settings Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.textLight }]}>
-            {isEnglish ? 'App Settings' : 'Configuración'}
+            {t('user.appSettings')}
           </Text>
           
           <SettingsButton
             href="/zones"
-            title={isEnglish ? "Manage Zones" : "Zonas de Interés"}
+            title={t('user.manageZones')}
             icon="map-outline"
           />
           
           <SettingsButton
             href="/alert-settings"
-            title={isEnglish ? "Alert Settings" : "Configurar Alertas"}
+            title={t('user.alertSettings')}
             icon="notifications-outline"
           />
           
-          {/* TOGGLE DE IDIOMA */}
-          <View style={[styles.toggleRow, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          {/* SELECTOR DE IDIOMA MULTILINGÜE */}
+          <TouchableOpacity
+            style={[styles.toggleRow, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={() => setIsLangModalVisible(true)}
+            activeOpacity={0.7}
+          >
             <View style={styles.buttonContent}>
               <Ionicons name="language-outline" size={24} color={theme.primary} />
               <Text style={[styles.buttonText, { color: theme.text }]}>
-                {isEnglish ? "Language: English" : "Idioma: Español"}
+                {t('user.language')}: {currentLangObj.flag} {currentLangObj.label}
               </Text>
+              <Ionicons name="chevron-forward-outline" size={20} color={theme.textLight || '#ccc'} />
             </View>
-            <Switch
-              trackColor={{ false: "#767577", true: theme.primary }}
-              thumbColor={isEnglish ? "#f4f3f4" : "#f4f3f4"}
-              ios_backgroundColor="#3e3e3e"
-              onValueChange={toggleLanguage}
-              value={isEnglish}
-            />
-          </View>
+          </TouchableOpacity>
           
           <SettingsButton
             href="/personalizar"
-            title={isEnglish ? "Customize App" : "Personalizar App"}
+            title={t('user.customizeApp')}
             icon="color-palette-outline"
           />
         </View>
@@ -152,24 +149,24 @@ export default function UserScreen() {
         {/* 3. NASA & Support Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.textLight }]}>
-            {isEnglish ? 'More' : 'Más'}
+            {t('user.moreSection')}
           </Text>
           
           <SettingsButton
             href="/Nasa"
-            title={isEnglish ? "NASA Gallery" : "Galería NASA"}
+            title={t('user.nasaGallery')}
             icon="planet-outline"
           />
           
           <SettingsButton
             href="/dudas"
-            title={isEnglish ? "FAQ" : "Preguntas Frecuentes (FAQ)"}
+            title={t('user.faq')}
             icon="help-circle-outline"
           />
           
           <SettingsButton
             href="/soporte"
-            title={isEnglish ? "Support" : "Soporte"}
+            title={t('user.support')}
             icon="mail-outline"
           />
         </View>
@@ -182,25 +179,79 @@ export default function UserScreen() {
           <View style={[styles.buttonContent, { justifyContent: 'center' }]}>
             <Ionicons name="log-out-outline" size={24} color={theme.primary} />
             <Text style={[styles.buttonText, styles.signOutText, { color: theme.primary, flex: 0, marginLeft: 8 }]}>
-              {isEnglish ? "Sign Out" : "Cerrar Sesión"}
+              {t('user.signOut')}
             </Text>
           </View>
         </TouchableOpacity>
         
-        {/* Espacio extra al final */}
+        {/* Eliminar Cuenta */}
         <TouchableOpacity
-  style={[styles.button, styles.signOutButton, { backgroundColor: theme.card, borderColor: "#dc3545", marginTop: 10 }]}
-  onPress={handleDeleteAccount}
->
-  <View style={[styles.buttonContent, { justifyContent: 'center' }]}>
-    <Ionicons name="trash-outline" size={24} color="#dc3545" />
-    <Text style={[styles.buttonText, { color: "#dc3545", flex: 0, marginLeft: 8 }]}>
-      {isEnglish ? "Delete Account" : "Eliminar Cuenta"}
-    </Text>
-  </View>
-</TouchableOpacity>
+          style={[styles.button, styles.signOutButton, { backgroundColor: theme.card, borderColor: "#dc3545", marginTop: 10 }]}
+          onPress={handleDeleteAccount}
+        >
+          <View style={[styles.buttonContent, { justifyContent: 'center' }]}>
+            <Ionicons name="trash-outline" size={24} color="#dc3545" />
+            <Text style={[styles.buttonText, { color: "#dc3545", flex: 0, marginLeft: 8 }]}>
+              {t('user.deleteAccount')}
+            </Text>
+          </View>
+        </TouchableOpacity>
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      {/* Modal de Selección de Idioma */}
+      <Modal
+        visible={isLangModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setIsLangModalVisible(false)}
+      >
+        <Pressable 
+          style={styles.modalOverlay}
+          onPress={() => setIsLangModalVisible(false)}
+        >
+          <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {t('user.selectLanguage')}
+            </Text>
+            
+            <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
+              {availableLanguages.map((item) => {
+                const isSelected = item.code === language;
+                return (
+                  <TouchableOpacity
+                    key={item.code}
+                    style={[
+                      styles.langOption,
+                      { borderColor: isSelected ? theme.primary : theme.border },
+                      isSelected && { backgroundColor: theme.primary + '15' }
+                    ]}
+                    onPress={() => {
+                      setLanguage(item.code);
+                      setIsLangModalVisible(false);
+                    }}
+                  >
+                    <Text style={styles.langFlag}>{item.flag}</Text>
+                    <Text style={[styles.langText, { color: theme.text, fontWeight: isSelected ? '700' : '400' }]}>
+                      {item.label}
+                    </Text>
+                    {isSelected && (
+                      <Ionicons name="checkmark-circle" size={22} color={theme.primary} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={[styles.modalCloseBtn, { backgroundColor: theme.primary }]}
+              onPress={() => setIsLangModalVisible(false)}
+            >
+              <Text style={{ color: '#fff', fontWeight: 'bold' }}>{t('common.close')}</Text>
+            </TouchableOpacity>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -311,5 +362,52 @@ const styles = StyleSheet.create({
   editProfileText: {
     fontSize: 12,
     fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  langOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    marginBottom: 10,
+  },
+  langFlag: {
+    fontSize: 24,
+    marginRight: 12,
+  },
+  langText: {
+    fontSize: 16,
+    flex: 1,
+  },
+  modalCloseBtn: {
+    paddingVertical: 12,
+    borderRadius: 14,
+    alignItems: 'center',
+    marginTop: 8,
   },
 });

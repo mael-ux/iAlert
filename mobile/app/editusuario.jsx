@@ -7,6 +7,7 @@ import { useUser } from '@clerk/clerk-expo';
 import { useRouter } from 'expo-router';
 
 import { useTheme } from './ThemeContext';
+import { useLanguage } from './LanguageContext';
 import * as FileSystem from 'expo-file-system/legacy';
 
 
@@ -33,7 +34,7 @@ const PRESET_AVATARS = [
 
 // --- COMPONENTE MODAL DE SELECCIÓN ---
 
-const AvatarSelectionModal = ({ isVisible, onClose, onSelectAvatar, theme }) => (
+const AvatarSelectionModal = ({ isVisible, onClose, onSelectAvatar, theme, t }) => (
 
     <Modal
 
@@ -51,7 +52,7 @@ const AvatarSelectionModal = ({ isVisible, onClose, onSelectAvatar, theme }) => 
 
             <View style={[styles.modalView, { backgroundColor: theme.card }]}>
 
-                <Text style={[styles.modalTitle, { color: theme.text }]}>Selecciona un Avatar</Text>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>{t('editProfile.selectAvatar')}</Text>
 
                 <ScrollView contentContainerStyle={styles.avatarList}>
 
@@ -83,7 +84,7 @@ const AvatarSelectionModal = ({ isVisible, onClose, onSelectAvatar, theme }) => 
 
                 >
 
-                    <Text style={styles.changePhotoText}>Cerrar</Text>
+                    <Text style={styles.changePhotoText}>{t('common.close')}</Text>
 
                 </TouchableOpacity>
 
@@ -108,6 +109,7 @@ export default function EditUsuarioScreen() {
     const router = useRouter();
 
     const { theme } = useTheme();
+    const { t } = useLanguage();
 
 
 
@@ -171,10 +173,10 @@ export default function EditUsuarioScreen() {
             const dataUrl = `data:${mimeType};base64,${base64}`;
             await user.setProfileImage({ file: dataUrl });
 
-            Alert.alert('Foto actualizada', 'Tu foto de perfil ha sido cambiada exitosamente.');
+            Alert.alert(t('editProfile.photoUpdatedTitle'), t('editProfile.photoUpdatedMsg'));
         } catch (err) {
             console.error('Error subiendo foto de perfil:', err);
-            Alert.alert('Error', 'No se pudo subir la foto desde la URL predefinida.');
+            Alert.alert(t('common.error'), t('editProfile.photoErrorMsg'));
             // Si falla la subida, revertir a la URL anterior de Clerk
             setTempProfileImageUri(user.imageUrl);
         }
@@ -202,7 +204,7 @@ export default function EditUsuarioScreen() {
 
 
 
-            Alert.alert('Listo', 'Tus datos se han actualizado (nombre / apellido).');
+            Alert.alert(t('editProfile.updatedTitle'), t('editProfile.updatedMsg'));
 
             router.back();
 
@@ -210,7 +212,7 @@ export default function EditUsuarioScreen() {
 
             console.error('Error actualizando usuario', err);
 
-            Alert.alert('Error', err.errors?.[0]?.message || 'No se pudieron actualizar los datos');
+            Alert.alert(t('common.error'), err.errors?.[0]?.message || t('editProfile.updateErrorMsg'));
 
         }
 
@@ -232,7 +234,7 @@ export default function EditUsuarioScreen() {
 
             <ScrollView contentContainerStyle={styles.scroll}>
 
-                <Text style={[styles.title, { color: theme.text }]}>Editar cuenta</Text>
+                <Text style={[styles.title, { color: theme.text }]}>{t('editProfile.editAccount')}</Text>
 
 
 
@@ -256,7 +258,7 @@ export default function EditUsuarioScreen() {
 
                     >
 
-                        <Text style={[styles.changePhotoText, { color: theme.white }]}>Elegir Avatar</Text>
+                        <Text style={[styles.changePhotoText, { color: theme.white }]}>{t('editProfile.chooseAvatar')}</Text>
 
                     </TouchableOpacity>
 
@@ -268,7 +270,7 @@ export default function EditUsuarioScreen() {
 
                 <View style={styles.field}>
 
-                    <Text style={[styles.label, { color: theme.textLight }]}>Nombre</Text>
+                    <Text style={[styles.label, { color: theme.textLight }]}>{t('editProfile.firstName')}</Text>
 
                     <TextInput
 
@@ -278,7 +280,7 @@ export default function EditUsuarioScreen() {
 
                         onChangeText={setFirstName}
 
-                        placeholder="Nombre"
+                        placeholder={t('editProfile.firstName')}
 
                         placeholderTextColor={theme.textLight}
 
@@ -294,7 +296,7 @@ export default function EditUsuarioScreen() {
 
                 <View style={styles.field}>
 
-                    <Text style={[styles.label, { color: theme.textLight }]}>Apellido</Text>
+                    <Text style={[styles.label, { color: theme.textLight }]}>{t('editProfile.lastName')}</Text>
 
                     <TextInput
 
@@ -304,7 +306,7 @@ export default function EditUsuarioScreen() {
 
                         onChangeText={setLastName}
 
-                        placeholder="Apellido"
+                        placeholder={t('editProfile.lastName')}
 
                         placeholderTextColor={theme.textLight}
 
@@ -316,7 +318,7 @@ export default function EditUsuarioScreen() {
 
                 <View style={styles.field}>
 
-                    <Text style={[styles.label, { color: theme.textLight }]}>Correo electrónico</Text>
+                    <Text style={[styles.label, { color: theme.textLight }]}>{t('editProfile.email')}</Text>
 
                     <TextInput
 
@@ -326,7 +328,7 @@ export default function EditUsuarioScreen() {
 
                         onChangeText={setEmail}
 
-                        placeholder="Correo"
+                        placeholder={t('editProfile.emailShort')}
 
                         placeholderTextColor={theme.textLight}
 
@@ -342,7 +344,7 @@ export default function EditUsuarioScreen() {
 
                 <View style={styles.field}>
 
-                    <Text style={[styles.label, { color: theme.textLight }]}>Nueva contraseña</Text>
+                    <Text style={[styles.label, { color: theme.textLight }]}>{t('editProfile.newPassword')}</Text>
 
                     <TextInput
 
@@ -374,7 +376,7 @@ export default function EditUsuarioScreen() {
 
                 >
 
-                    <Text style={[styles.saveText, { color: theme.white }]}>Guardar cambios</Text>
+                    <Text style={[styles.saveText, { color: theme.white }]}>{t('editProfile.saveChanges')}</Text>
 
                 </TouchableOpacity>
 
@@ -393,6 +395,8 @@ export default function EditUsuarioScreen() {
                 onSelectAvatar={handlePresetPhotoChange}
 
                 theme={theme}
+
+                t={t}
 
             />
 
