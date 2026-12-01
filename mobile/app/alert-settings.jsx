@@ -8,7 +8,6 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Vibration,
   Platform,
   Linking
@@ -23,6 +22,8 @@ import { useTheme } from './ThemeContext';
 import { useLanguage } from './LanguageContext';
 import { API_URL } from '../constants/api';
 import { translateDisasterCategory } from '../lib/disasterTaxonomy';
+import { resolveEffectiveUser } from '../lib/e2eAuth';
+import { showAlert } from '../lib/platformAlert';
 import * as Notifications from 'expo-notifications';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
@@ -85,7 +86,7 @@ const ALERT_SOUNDS = {
 };
 export default function AlertSettingsScreen() {
   const { user: clerkUser } = useUser();
-  const user = clerkUser || (typeof window !== "undefined" && window.__E2E_BYPASS_AUTH__ ? { id: "test-user-123" } : null);
+  const user = resolveEffectiveUser(clerkUser);
   const router = useRouter();
   const { theme } = useTheme();
   const { t, language } = useLanguage();
@@ -161,7 +162,7 @@ export default function AlertSettingsScreen() {
       );
 
       if (response.ok) {
-        Alert.alert(
+        showAlert(
           'Éxito',
           'Configuración guardada correctamente'
         );
@@ -169,7 +170,7 @@ export default function AlertSettingsScreen() {
     } catch (error) {
       console.error('Error saving config:', error);
 
-      Alert.alert(
+      showAlert(
         'Error',
         'No se pudo guardar la configuración'
       );
@@ -254,7 +255,7 @@ export default function AlertSettingsScreen() {
       setIsAlarmPlaying(true);
     }
 
-    Alert.alert(
+    showAlert(
       'Error de sonido',
       `No se pudo reproducir el sonido de la alarma.\n\n${error.message}`
     );
@@ -295,7 +296,7 @@ export default function AlertSettingsScreen() {
           );
 
           if (!result?.granted) {
-            Alert.alert(
+            showAlert(
               'Permiso Necesario',
               'Necesitas activar el permiso de cámara para usar el flash.',
               [
@@ -346,16 +347,20 @@ export default function AlertSettingsScreen() {
           const location =
             await Location.getCurrentPositionAsync({});
 
-          const address =
-            await Location.reverseGeocodeAsync({
-              latitude: location.coords.latitude,
-              longitude: location.coords.longitude
-            });
+          try {
+            const address =
+              await Location.reverseGeocodeAsync({
+                latitude: location.coords.latitude,
+                longitude: location.coords.longitude
+              });
 
-          locationText =
-            address[0]?.city ||
-            address[0]?.region ||
-            'tu área';
+            locationText =
+              address[0]?.city ||
+              address[0]?.region ||
+              'tu área';
+          } catch (geoErr) {
+            console.log('Reverse geocode error:', geoErr);
+          }
         }
       } catch (e) {
         console.log('Location error:', e);
@@ -365,7 +370,7 @@ export default function AlertSettingsScreen() {
       const disasterType = config.selectedTypes[0];
 
       if (!disasterType) {
-        Alert.alert(
+        showAlert(
           'Selecciona un desastre',
           'Selecciona al menos un tipo de desastre para probar la alerta.'
         );
@@ -387,7 +392,7 @@ export default function AlertSettingsScreen() {
           const disasterType = config.selectedTypes[0];
 
           if (!disasterType) {
-            Alert.alert(
+            showAlert(
               'Selecciona un desastre',
               'Selecciona al menos un tipo de desastre para probar su sonido.'
             );
@@ -411,7 +416,7 @@ export default function AlertSettingsScreen() {
           trigger: null,
         });
 
-        Alert.alert(
+        showAlert(
           '🚨 ALARMA ACTIVADA',
           `La alarma está sonando.\n\n` +
           `• Vibración: ${config.vibrateEnabled ? 'Sí' : 'No'}\n` +
@@ -454,7 +459,7 @@ export default function AlertSettingsScreen() {
           trigger: null,
         });
 
-        Alert.alert(
+        showAlert(
           '✅ Alerta Enviada',
           'Notificación de prueba enviada.'
         );
@@ -476,7 +481,7 @@ export default function AlertSettingsScreen() {
         error
       );
 
-      Alert.alert(
+      showAlert(
         'Error',
         'No se pudo enviar la alerta de prueba.\n\n' +
           error.message

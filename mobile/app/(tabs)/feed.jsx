@@ -19,6 +19,7 @@ import { API_URL } from "../../constants/api";
 import * as Location from "expo-location";
 import { CATEGORY_META, TIER_META, timeAgo } from "../../lib/incidentMeta";
 import { translateDisasterCategory, translateEarthquakeTitle } from "../../lib/disasterTaxonomy";
+import { resolveEffectiveUser } from "../../lib/e2eAuth";
 import TranslatedText from "../components/TranslatedText";
 
 const TABS = [
@@ -131,7 +132,8 @@ export default function FeedScreen() {
   const { t, language } = useLanguage();
   const router = useRouter();
   const { userId } = useAuth();
-  const { user } = useUser();
+  const { user: clerkUser } = useUser();
+  const user = resolveEffectiveUser(clerkUser);
   const uid = userId || user?.id;
 
   const [incidents, setIncidents] = useState([]);
@@ -173,7 +175,12 @@ export default function FeedScreen() {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== "granted") return setLocDenied(true);
-        const last = await Location.getLastKnownPositionAsync();
+        let last = null;
+        try {
+          last = await Location.getLastKnownPositionAsync();
+        } catch (_) {
+          last = null;
+        }
         const cur = last || (await Location.getCurrentPositionAsync({}));
         setPos({ lat: cur.coords.latitude, lng: cur.coords.longitude });
         setTab((t) => (t === "all" ? "near" : t)); // default to nearby once we know where the user is

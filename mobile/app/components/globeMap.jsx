@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { View, StyleSheet, ActivityIndicator, Modal, Text, TouchableOpacity, ScrollView, Platform, Alert } from "react-native";
+import { View, StyleSheet, ActivityIndicator, Modal, Text, TouchableOpacity, ScrollView, Platform } from "react-native";
 import { WebView } from "react-native-webview";
 import { useNavigation, useRouter } from 'expo-router';
 import { COLORS } from "../../constants/colors";
@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AI_API_URL, API_URL } from "../../constants/api";
 import { useLanguage } from "../LanguageContext";
 import { translateDisasterCategory, translateEarthquakeTitle } from "../../lib/disasterTaxonomy";
+import { showAlert } from "../../lib/platformAlert";
 import TranslatedText from "./TranslatedText";
 
 // Source display names & colors for legend badges
@@ -61,7 +62,7 @@ export default function GlobeMap({ style }) {
   };
   const openInFeed = async () => {
     const incidentId = await resolveIncidentId(selectedEvent);
-    if (!incidentId) return Alert.alert('Aún no disponible', 'Este evento todavía no está en el feed. Intenta de nuevo en unos minutos.');
+    if (!incidentId) return showAlert('Aún no disponible', 'Este evento todavía no está en el feed. Intenta de nuevo en unos minutos.');
     setModalVisible(false);
     router.push(`/incident/${incidentId}`);
   };
@@ -86,8 +87,9 @@ export default function GlobeMap({ style }) {
   const [disasterCounts, setDisasterCounts] = useState({});
   const [sourceCounts, setSourceCounts] = useState({});
 
-  // Hide tab bar on this screen
+  // Hide tab bar on native mobile screens; keep bottom tabs accessible on web
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     const parent = navigation?.getParent();
     if (parent) {
       parent.setOptions({ tabBarStyle: { display: 'none' } });

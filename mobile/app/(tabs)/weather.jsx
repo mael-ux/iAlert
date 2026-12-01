@@ -17,6 +17,7 @@ import { API_URL } from '../../constants/api';
 import { useTheme } from '../ThemeContext';
 import { useLanguage } from '../LanguageContext';
 import { translateWeatherDescription } from '../../lib/disasterTaxonomy';
+import { resolveEffectiveUser } from '../../lib/e2eAuth';
 
 const { width } = Dimensions.get('window');
 
@@ -30,7 +31,8 @@ const WEATHER_BACKGROUNDS = {
 };
 
 export default function WeatherScreen() {
-  const { user } = useUser();
+  const { user: clerkUser } = useUser();
+  const user = resolveEffectiveUser(clerkUser);
   const { theme } = useTheme();
   const { t, language } = useLanguage();
 
@@ -49,32 +51,41 @@ export default function WeatherScreen() {
     try {
       setLoading(true);
 
-      // Obtener ubicación actual
-      const { status } =
-        await Location.requestForegroundPermissionsAsync();
-
+      // Get current location (gracefully skip if denied or reverse geocoding is unsupported on web)
       let currentLoc = null;
+      try {
+        const { status } =
+          await Location.requestForegroundPermissionsAsync();
 
-      if (status === 'granted') {
-        const position =
-          await Location.getCurrentPositionAsync({});
+        if (status === 'granted') {
+          const position =
+            await Location.getCurrentPositionAsync({});
 
-        const address =
-          await Location.reverseGeocodeAsync({
+          let subtitle = 'Tu Ubicación';
+          try {
+            const address =
+              await Location.reverseGeocodeAsync({
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+              });
+            subtitle =
+              address[0]?.city ||
+              address[0]?.region ||
+              'Tu Ubicación';
+          } catch (geoErr) {
+            console.warn('Reverse geocode unavailable:', geoErr);
+          }
+
+          currentLoc = {
+            id: 'current',
+            title: '📍 Ubicación Actual',
+            subtitle,
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
-          });
-
-        currentLoc = {
-          id: 'current',
-          title: '📍 Ubicación Actual',
-          subtitle:
-            address[0]?.city ||
-            address[0]?.region ||
-            'Tu Ubicación',
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        };
+          };
+        }
+      } catch (locErr) {
+        console.warn('Current location unavailable:', locErr);
       }
 
       // Obtener zonas guardadas

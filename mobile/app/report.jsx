@@ -7,7 +7,6 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   Image,
   Platform,
 } from "react-native";
@@ -21,6 +20,8 @@ import { useLanguage } from "./LanguageContext";
 import { useRouter } from "expo-router";
 import { API_URL } from "../constants/api";
 import { translateDisasterCategory } from "../lib/disasterTaxonomy";
+import { resolveEffectiveUser } from "../lib/e2eAuth";
+import { showAlert } from "../lib/platformAlert";
 
 const CATEGORIES = [
   { id: "wildfires", name: "Wildfire", icon: "flame", color: "#ff4500" },
@@ -37,7 +38,8 @@ export default function ReportDisasterScreen() {
   const { theme } = useTheme();
   const { t, language } = useLanguage();
   const { userId } = useAuth();
-  const { user } = useUser();
+  const { user: clerkUser } = useUser();
+  const user = resolveEffectiveUser(clerkUser);
 
   const params = useLocalSearchParams();
   const targetIncidentId = params.incidentId ? String(params.incidentId) : null; // reporting on an existing incident
@@ -93,7 +95,7 @@ export default function ReportDisasterScreen() {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permission needed", "Permission to access photos is required.");
+        showAlert("Permission needed", "Permission to access photos is required.");
         return;
       }
 
@@ -116,7 +118,7 @@ export default function ReportDisasterScreen() {
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permission needed", "Permission to access the camera is required.");
+        showAlert("Permission needed", "Permission to access the camera is required.");
         return;
       }
 
@@ -144,13 +146,13 @@ export default function ReportDisasterScreen() {
     const lng = coords ? coords.longitude : parseFloat(manualLng);
 
     if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      Alert.alert("Invalid Location", "Please provide valid coordinates or tap 'Detect GPS'.");
+      showAlert("Invalid Location", "Please provide valid coordinates or tap 'Detect GPS'.");
       return;
     }
 
     const uid = userId || user?.id;
     if (!uid) {
-      Alert.alert("Inicia sesión", "Necesitas iniciar sesión para enviar un reporte.");
+      showAlert("Inicia sesión", "Necesitas iniciar sesión para enviar un reporte.");
       return;
     }
 
@@ -186,7 +188,7 @@ export default function ReportDisasterScreen() {
         }
       }
       if (failures.length) {
-        Alert.alert("Las fotos no se subieron", `El reporte se enviará sin fotos visibles para otros.\n\nMotivo: ${failures[0]}`);
+        showAlert("Las fotos no se subieron", `El reporte se enviará sin fotos visibles para otros.\n\nMotivo: ${failures[0]}`);
       }
 
       const endpoint = `${API_URL}/reports`;
@@ -223,12 +225,12 @@ export default function ReportDisasterScreen() {
       setPhotos([]);
 
       if (Platform.OS !== "web") {
-        Alert.alert("Report Submitted", msg);
+        showAlert("Report Submitted", msg);
         
       }
     } catch (err) {
       console.error("Submit error:", err);
-      Alert.alert("Submission Failed", err.message || "Failed to submit report. Please retry.");
+      showAlert("Submission Failed", err.message || "Failed to submit report. Please retry.");
     } finally {
       setSubmitting(false);
     }

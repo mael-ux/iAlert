@@ -7,7 +7,6 @@ import {
   TextInput, 
   FlatList, 
   TouchableOpacity, 
-  Alert,
   ActivityIndicator,
   Keyboard
 } from 'react-native';
@@ -19,10 +18,12 @@ import { API_URL } from '../constants/api';
 import { useTheme } from './ThemeContext'; // Import context
 import { useLanguage } from './LanguageContext'; // Import Language context
 import CustomHeader from './components/customHeader'; // Import header
+import { resolveEffectiveUser } from '../lib/e2eAuth';
+import { showAlert } from '../lib/platformAlert';
 
 export default function ZonesScreen() {
   const { user: clerkUser } = useUser();
-  const user = clerkUser || (typeof window !== "undefined" && window.__E2E_BYPASS_AUTH__ ? { id: "test-user-123" } : null);
+  const user = resolveEffectiveUser(clerkUser);
   const { theme } = useTheme(); // Use Theme hook
   const { t, language } = useLanguage();
   const router = useRouter();
@@ -59,7 +60,7 @@ export default function ZonesScreen() {
       setSavedZones(data);
     } catch (error) {
       console.error("❌ Failed to fetch zones:", error);
-      Alert.alert("Error", "Could not load your saved zones.");
+      showAlert("Error", "Could not load your saved zones.");
     } finally {
       setIsLoading(false);
     }
@@ -68,7 +69,7 @@ export default function ZonesScreen() {
   // --- 2. Search for a New City (using backend endpoint) ---
   const handleSearch = async () => {
     if (searchQuery.trim().length < 3) {
-      Alert.alert("Search", "Please enter at least 3 characters");
+      showAlert("Search", "Please enter at least 3 characters");
       return;
     }
     
@@ -90,7 +91,7 @@ export default function ZonesScreen() {
       setSearchResults(data);
     } catch (error) {
       console.error("❌ Search error:", error);
-      Alert.alert("Error", "Could not complete search. Check your connection.");
+      showAlert("Error", "Could not complete search. Check your connection.");
     } finally {
       setIsSearching(false);
     }
@@ -99,7 +100,7 @@ export default function ZonesScreen() {
   // --- 3. Add a City from Search Results ---
   const handleAddZone = async (result) => {
     if (savedZones.length >= MAX_ZONES) {
-      Alert.alert("Limit Reached", `You can only save up to ${MAX_ZONES} zones.`);
+      showAlert("Limit Reached", `You can only save up to ${MAX_ZONES} zones.`);
       return;
     }
     
@@ -131,17 +132,17 @@ export default function ZonesScreen() {
       setSearchQuery('');
       setSearchResults([]);
       
-      Alert.alert("Success", `Added ${newZone.title}`);
+      showAlert("Success", `Added ${newZone.title}`);
       
     } catch (error) {
       console.error("❌ Add zone error:", error);
-      Alert.alert("Error", error.message || "Could not save the zone.");
+      showAlert("Error", error.message || "Could not save the zone.");
     }
   };
 
   // --- 4. Delete a Saved Zone ---
   const handleDeleteZone = async (zone) => {
-    Alert.alert(
+    showAlert(
       "Delete Zone",
       `Remove ${zone.title}?`,
       [
@@ -165,7 +166,7 @@ export default function ZonesScreen() {
               
             } catch (error) {
               console.error("❌ Delete zone error:", error);
-              Alert.alert("Error", "Could not delete the zone.");
+              showAlert("Error", "Could not delete the zone.");
             }
           }
         }

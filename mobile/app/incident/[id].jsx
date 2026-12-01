@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, Image, ScrollView, StyleSheet, ActivityIndicator, Linking, TouchableOpacity, Alert } from "react-native";
+import { View, Text, Image, ScrollView, StyleSheet, ActivityIndicator, Linking, TouchableOpacity } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth, useUser } from "@clerk/clerk-expo";
@@ -9,6 +9,8 @@ import { API_URL } from "../../constants/api";
 import { CATEGORY_META, TIER_META, timeAgo } from "../../lib/incidentMeta";
 import { getCoordsQuiet } from "../../lib/location";
 import { translateEarthquakeTitle, translateDisasterCategory } from "../../lib/disasterTaxonomy";
+import { resolveEffectiveUser } from "../../lib/e2eAuth";
+import { showAlert } from "../../lib/platformAlert";
 import TranslatedText from "../components/TranslatedText";
 
 const STALE_HOURS = 6; // ask "still there?" when nobody confirmed for this long
@@ -19,7 +21,8 @@ export default function IncidentDetailScreen() {
   const { theme } = useTheme();
   const { t, language } = useLanguage();
   const { userId } = useAuth();
-  const { user } = useUser();
+  const { user: clerkUser } = useUser();
+  const user = resolveEffectiveUser(clerkUser);
   const uid = userId || user?.id;
 
   const [incident, setIncident] = useState(null);
@@ -51,7 +54,7 @@ export default function IncidentDetailScreen() {
 
   const send = async (path, value) => {
     if (!uid) {
-      Alert.alert("Inicia sesión", "Necesitas una cuenta para votar o confirmar.");
+      showAlert("Inicia sesión", "Necesitas una cuenta para votar o confirmar.");
       return;
     }
     setToast("Enviando…");
@@ -68,7 +71,7 @@ export default function IncidentDetailScreen() {
       setTimeout(() => setToast(null), 2500);
     } catch (e) {
       setToast(null);
-      Alert.alert("No se pudo enviar", `${e.message}\n(${API_URL})`);
+      showAlert("No se pudo enviar", `${e.message}\n(${API_URL})`);
     }
   };
 
@@ -82,7 +85,7 @@ export default function IncidentDetailScreen() {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       await load();
     } catch (e) {
-      Alert.alert("Error", e.message);
+      showAlert("Error", e.message);
     }
   };
 

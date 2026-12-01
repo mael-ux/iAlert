@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   View,
   Text,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -19,6 +18,7 @@ import { authStyles } from "../../assets/styles/auth.styles";
 import { useTheme } from "../ThemeContext"; // Import Theme Context
 import { useLanguage } from "../LanguageContext"; // Import Language Context
 import SafeAreaWrapper from "../components/safeAreaWrapper"; // Import SafeAreaWrapper
+import { showAlert } from "../../lib/platformAlert";
 
 // This is required for Apple Sign In to work on iOS
 WebBrowser.maybeCompleteAuthSession();
@@ -52,7 +52,7 @@ const SignInScreen = () => {
       }
     } catch (err) {
       console.error("OAuth error", JSON.stringify(err, null, 2));
-      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.socialSignInFailed'));
+      showAlert(t('common.error'), err.errors?.[0]?.message || t('auth.socialSignInFailed'));
     }
   };
   // --- End of OAuth Setup ---
@@ -64,7 +64,7 @@ const SignInScreen = () => {
 
   const handleSignIn = async () => {
     if (!email || !password) {
-      Alert.alert(t('common.error'), t('auth.fillAllFields'));
+      showAlert(t('common.error'), t('auth.fillAllFields'));
       return;
     }
 
@@ -82,11 +82,11 @@ const SignInScreen = () => {
         await setActive({ session: signInAttempt.createdSessionId });
         router.replace("/");
       } else {
-        Alert.alert(t('common.error'), t('auth.signInFailed'));
+        showAlert(t('common.error'), t('auth.signInFailed'));
         console.error(JSON.stringify(signInAttempt, null, 2));
       }
     } catch (err) {
-      Alert.alert(t('common.error'), err.errors?.[0]?.message || t('auth.signInFailed'));
+      showAlert(t('common.error'), err.errors?.[0]?.message || t('auth.signInFailed'));
       console.error(JSON.stringify(err, null, 2));
     } finally {
       setLoading(false);
